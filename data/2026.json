@@ -46,10 +46,10 @@
 		},
 		{
 			"date": "2026-03-18",
-			"endDate": "2026-03-20",
 			"name": "Cuti Perayaan Hari Raya Aidilfitri",
 			"type": "school",
-			"tentative": false
+			"tentative": false,
+			"endDate": "2026-03-20"
 		},
 		{
 			"date": "2026-03-21",
