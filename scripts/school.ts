@@ -150,7 +150,7 @@ async function ocr(image: string): Promise<string> {
 		lines
 	]);
 	await run('convert', [
-		image,
+		straight,
 		'-colorspace',
 		'Gray',
 		lines,
