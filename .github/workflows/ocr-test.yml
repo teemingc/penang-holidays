@@ -3,31 +3,33 @@ name: OCR test (temporary)
 on:
   push:
     branches: [ocr-test]
+    paths: [.github/workflows/ocr-test.yml]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   ocr:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-msa poppler-utils > /dev/null
-      - run: tesseract --version
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-msa poppler-utils imagemagick > /dev/null
       - run: |
           curl -sSf -A 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' \
-            -o cal.pdf 'https://www.moe.gov.my/storage/files/shares/Takwim/Takwim%20Persekolahan/Kalendar%20Akademik%20Tahun%202027.pdf'
-          pdfinfo cal.pdf
-          pdftoppm -r 300 -png cal.pdf page
-          for f in page-*.png; do
-            echo "::group::$f"
-            tesseract "$f" "${f%.png}" -l msa+eng --psm 6 2>/dev/null
-            cat "${f%.png}.txt"
-            echo "::endgroup::"
+            -o /tmp/cal.pdf 'https://www.moe.gov.my/storage/files/shares/Takwim/Takwim%20Persekolahan/Kalendar%20Akademik%20Tahun%202027.pdf'
+          mkdir -p ocr && cd ocr
+          pdftoppm -r 300 -png /tmp/cal.pdf /tmp/page
+          for f in /tmp/page-*.png; do
+            b=$(basename "${f%.png}")
+            convert "$f" -resize 40% "$b.png"
+            # grey, then a local threshold, so light text on a coloured band turns dark on white like the rest
+            convert "$f" -colorspace Gray -lat 40x40-8% -negate "/tmp/$b-lat.png"
+            tesseract "/tmp/$b-lat.png" "$b-lat" -l msa+eng --psm 6 2>/dev/null
+            tesseract "$f" "$b-plain" -l msa+eng --psm 6 2>/dev/null
+            echo "::group::$b lat"; cat "$b-lat.txt"; echo "::endgroup::"
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ocr
-          path: |
-            page-*.png
-            page-*.txt
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add ocr && git commit -qm "OCR output" && git push
