@@ -1,6 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
-import { joinDays, parseSchoolCalendar, readCalendar, schoolHolidays } from './school.ts';
+import {
+	cleanScanText,
+	joinDays,
+	parseSchoolCalendar,
+	readCalendar,
+	schoolHolidays
+} from './school.ts';
 
 const read = async (file: string) =>
 	readCalendar(new Uint8Array(await readFile(new URL(`fixtures/${file}`, import.meta.url))));
@@ -16,6 +22,20 @@ test('parses the breaks between terms for Penang', () => {
 		{ date: '2026-05-23', endDate: '2026-06-07', name: 'Cuti Pertengahan Tahun' },
 		{ date: '2026-08-29', endDate: '2026-09-06', name: 'Cuti Penggal 2' },
 		{ date: '2026-12-05', endDate: '2026-12-31', name: 'Cuti Akhir Persekolahan' }
+	]);
+});
+
+test('parses the breaks from a scanned calendar read with OCR', async () => {
+	// Tesseract's reading of Lampiran B of Kalendar Akademik Tahun 2027, a scan, on 11 Dec 2026
+	const page = await readFile(
+		new URL('fixtures/kalendar-akademik-2027-lampiran-b.txt', import.meta.url),
+		'utf8'
+	);
+	expect(parseSchoolCalendar([cleanScanText(page)])).toEqual([
+		{ date: '2027-03-06', endDate: '2027-03-14', name: 'Cuti Penggal 1' },
+		{ date: '2027-05-22', endDate: '2027-06-06', name: 'Cuti Pertengahan Tahun' },
+		{ date: '2027-08-28', endDate: '2027-09-05', name: 'Cuti Penggal 2' },
+		{ date: '2027-12-04', endDate: '2027-12-31', name: 'Cuti Akhir Persekolahan' }
 	]);
 });
 

@@ -1,12 +1,17 @@
+import { execFile } from 'node:child_process';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { extractText } from 'unpdf';
 import type { Holiday } from '../src/lib/holidays.ts';
 import press from './press-releases.json' with { type: 'json' };
 
 // A break is its name on one line, CUTI PENGGAL 1, TAHUN 2026, then the number of weeks it
 // makes, on a line of its own or the end of that one, then its first and last day and how many
-// days that is: 21.03.2026 - 29.03.2026 9
+// days that is: 21.03.2026 - 29.03.2026 9, or in a scanned calendar 04.12.2027 31.12.2027 28
 const BREAK_PATTERN =
-	/^CUTI (.+?)(?: \d)?\n(?:\d+\n)?(\d{2})\.(\d{2})\.(\d{4}) ?- ?(\d{2})\.(\d{2})\.(\d{4}) (\d+)$/gm;
+	/^CUTI (.+?)(?: \d)?\n(?:\d+\n)?(\d{2})\.(\d{2})\.(\d{4})(?: ?- ?| )(\d{2})\.(\d{2})\.(\d{4}) (\d+)$/gm;
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -49,12 +54,100 @@ const BY_HAND: Record<number, ByHand[]> = {
 		{ date: '2026-02-19', endDate: '2026-02-20', name: 'Cuti Perayaan Tahun Baru Cina' },
 		{ date: '2026-03-19', endDate: '2026-03-20', name: 'Cuti Perayaan Hari Raya Aidilfitri' },
 		{ date: '2026-11-10', name: 'Cuti Perayaan Hari Deepavali' }
+	],
+	2027: [
+		{ date: '2027-02-05', name: 'Cuti Perayaan Tahun Baru Cina' },
+		{ date: '2027-02-09', endDate: '2027-02-12', name: 'Cuti Perayaan Tahun Baru Cina' },
+		{ date: '2027-05-18', endDate: '2027-05-19', name: 'Cuti Perayaan Hari Raya Qurban' },
+		{ date: '2027-05-21', name: 'Cuti Perayaan Hari Wesak' },
+		{ date: '2027-10-27', name: 'Cuti Perayaan Hari Deepavali' },
+		{ date: '2027-10-29', name: 'Cuti Perayaan Hari Deepavali' }
 	]
 };
 
-/** The text of each page of one of the ministry's academic calendars */
+/**
+ * The text of each page of one of the ministry's academic calendars. One that's a scan, as
+ * 2027's is, has no text, so it's read with OCR
+ */
 export async function readCalendar(pdf: Uint8Array): Promise<string[]> {
-	return (await extractText(pdf)).text;
+	const { text } = await extractText(pdf);
+	return text.every((page) => page.trim() === '') ? readScan(pdf) : text;
+}
+
+const run = promisify(execFile);
+
+/**
+ * The text of each page of a scanned calendar, read with Tesseract. The table's ruled lines are
+ * painted out first: left in, Tesseract drops the rows between them. Needs poppler-utils,
+ * ImageMagick, and tesseract-ocr with its Malay data, tesseract-ocr-msa, as the Scrape workflow
+ * installs. A date read wrong still fails, as each break's length is checked against its count.
+ */
+async function readScan(pdf: Uint8Array): Promise<string[]> {
+	const dir = await mkdtemp(join(tmpdir(), 'calendar-'));
+	try {
+		await writeFile(join(dir, 'calendar.pdf'), pdf);
+		await run('pdftoppm', ['-r', '300', '-png', join(dir, 'calendar.pdf'), join(dir, 'page')]);
+		const number = (file: string) => Number(file.match(/\d+/)![0]);
+		const pages = (await readdir(dir))
+			.filter((file) => /^page-\d+\.png$/.test(file))
+			.sort((a, b) => number(a) - number(b));
+
+		const text: string[] = [];
+		for (const page of pages) {
+			const [image, lines, clean] = ['', 'lines-', 'clean-'].map((p) => join(dir, p + page));
+			// the long, thin runs of dark pixels across and down the page, thickened a little
+			await run('convert', [
+				image!,
+				'-colorspace',
+				'Gray',
+				'-threshold',
+				'60%',
+				'-negate',
+				'(',
+				'+clone',
+				'-morphology',
+				'Open',
+				'rectangle:120x1',
+				')',
+				'(',
+				'-clone',
+				'0',
+				'-morphology',
+				'Open',
+				'rectangle:1x120',
+				')',
+				'-delete',
+				'0',
+				'-compose',
+				'Lighten',
+				'-composite',
+				'-morphology',
+				'Dilate',
+				'square:3',
+				lines!
+			]);
+			await run('convert', [
+				image!,
+				'-colorspace',
+				'Gray',
+				lines!,
+				'-compose',
+				'Lighten',
+				'-composite',
+				clean!
+			]);
+			const { stdout } = await run('tesseract', [clean!, '-', '-l', 'msa+eng', '--psm', '6']);
+			text.push(cleanScanText(stdout));
+		}
+		return text;
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+
+/** What's left of a cell's edge reads as |, and a gap between rows as an empty line */
+export function cleanScanText(text: string): string {
+	return text.replace(/ *\| */g, ' ').replace(/\n{2,}/g, '\n');
 }
 
 /**

@@ -36,6 +36,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # to read a school calendar that's a scan, as 2027's is
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils imagemagick tesseract-ocr tesseract-ocr-msa
       - run: pnpm scrape $YEARS
         env:
           YEARS: ${{ inputs.years }}
