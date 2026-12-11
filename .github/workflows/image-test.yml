@@ -1,0 +1,49 @@
+name: Image test
+on:
+  push:
+    branches: [image-test]
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils imagemagick tesseract-ocr tesseract-ocr-msa
+      - run: |
+          set -x
+          curl -sSfL -A 'Mozilla/5.0' -o cal.pdf 'https://www.moe.gov.my/storage/files/shares/Takwim/Takwim%20Persekolahan/Kalendar%20Akademik%20Tahun%202027.pdf'
+          pdftoppm -r 300 -png cal.pdf p300
+          pdftoppm -r 300 -jpeg -jpegopt quality=80 cal.pdf j300
+          pdftoppm -r 200 -jpeg -jpegopt quality=75 cal.pdf j200
+          pdftoppm -r 150 -jpeg -jpegopt quality=75 cal.pdf j150
+          for f in j300-*.jpg; do convert "$f" -rotate 1.5 -background white -flatten -quality 70 "tilt-$f"; done
+          ls
+      - run: |
+          node scripts/image-test.ts \
+            "png300,$(ls p300-*.png | paste -sd,)" \
+            "jpeg300,$(ls j300-*.jpg | paste -sd,)" \
+            "jpeg200,$(ls j200-*.jpg | paste -sd,)" \
+            "jpeg150,$(ls j150-*.jpg | paste -sd,)" \
+            "jpeg300-tilted,$(ls tilt-j300-*.jpg | paste -sd,)"
+      - run: echo "- The ministry's 2099 school calendar isn't at https://example.invalid (a test). Ignore this issue: it's a test of the failure report, and closes itself in a minute" > "$RUNNER_TEMP/problems.md"
+      - uses: ./.github/actions/report
+        with:
+          title: Test of the failure report
+          problems: ${{ runner.temp }}/problems.md
+          failed: true
+      - run: sleep 20
+      - uses: ./.github/actions/report
+        with:
+          title: Test of the failure report
+          problems: ${{ runner.temp }}/problems.md
+          failed: false
