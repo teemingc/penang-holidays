@@ -22,14 +22,17 @@ jobs:
           pdftoppm -r 300 -png /tmp/cal.pdf /tmp/page
           for f in /tmp/page-*.png; do
             b=$(basename "${f%.png}")
-            convert "$f" -resize 40% "$b.png"
-            # grey, then a local threshold, so light text on a coloured band turns dark on white like the rest
-            convert "$f" -colorspace Gray -lat 40x40-8% -negate "/tmp/$b-lat.png"
-            tesseract "/tmp/$b-lat.png" "$b-lat" -l msa+eng --psm 6 2>/dev/null
-            tesseract "$f" "$b-plain" -l msa+eng --psm 6 2>/dev/null
-            echo "::group::$b lat"; cat "$b-lat.txt"; echo "::endgroup::"
+            # the table's ruled lines, found as long thin runs of dark pixels, then painted white
+            convert "$f" -colorspace Gray -threshold 60% -negate \
+              \( +clone -morphology Open rectangle:120x1 \) \( -clone 0 -morphology Open rectangle:1x120 \) \
+              -delete 0 -compose Lighten -composite -morphology Dilate square:3 /tmp/$b-lines.png
+            convert "$f" -colorspace Gray /tmp/$b-lines.png -compose Lighten -composite /tmp/$b-clean.png
+            for psm in 4 6; do
+              tesseract /tmp/$b-clean.png "$b-clean-psm$psm" -l msa+eng --psm $psm 2>/dev/null
+              echo "::group::$b clean psm$psm"; cat "$b-clean-psm$psm.txt"; echo "::endgroup::"
+            done
           done
       - run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add ocr && git commit -qm "OCR output" && git push
+          git add ocr && git commit -qm "OCR output 2" && git push
