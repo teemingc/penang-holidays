@@ -34,7 +34,7 @@ runs:
 
         if [ "$FAILED" != true ]; then
           if [ -n "$open" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Fixed: [this run]($RUN) went through."
+            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Fixed: [this run]($RUN) went through." >/dev/null
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed -f state_reason=completed >/dev/null
           fi
           exit 0
