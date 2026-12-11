@@ -1,0 +1,71 @@
+{
+	"year": 2027,
+	"holidays": [
+		{
+			"date": "2027-02-05",
+			"name": "Cuti Perayaan Tahun Baru Cina",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-02-09",
+			"endDate": "2027-02-12",
+			"name": "Cuti Perayaan Tahun Baru Cina",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-03-06",
+			"endDate": "2027-03-14",
+			"name": "Cuti Penggal 1",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-05-18",
+			"endDate": "2027-05-19",
+			"name": "Cuti Perayaan Hari Raya Qurban",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-05-21",
+			"name": "Cuti Perayaan Hari Wesak",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-05-22",
+			"endDate": "2027-06-06",
+			"name": "Cuti Pertengahan Tahun",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-08-28",
+			"endDate": "2027-09-05",
+			"name": "Cuti Penggal 2",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-10-27",
+			"name": "Cuti Perayaan Hari Deepavali",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-10-29",
+			"name": "Cuti Perayaan Hari Deepavali",
+			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-12-04",
+			"endDate": "2027-12-31",
+			"name": "Cuti Akhir Persekolahan",
+			"type": "school",
+			"tentative": false
+		}
+	]
+}
