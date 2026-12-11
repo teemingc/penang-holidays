@@ -105,7 +105,7 @@ Successful responses are cached for an hour, by browsers and by [Workers Cache](
 
 ## Updating
 
-The [Scrape workflow](.github/workflows/scrape.yml) runs every 1 December, and on demand from the Actions tab. It commits any new or changed JSON files, which redeploys the Worker.
+The [Scrape workflow](.github/workflows/scrape.yml) runs every day in December and January, and on demand from the Actions tab. It commits any new or changed JSON files, which redeploys the Worker.
 
 To run it locally (Node 24+):
 

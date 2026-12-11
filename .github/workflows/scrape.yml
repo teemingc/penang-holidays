@@ -8,8 +8,9 @@ on:
         required: false
         type: string
   schedule:
-    # Once a year on 1 December, when the next year's holidays are usually gazetted
-    - cron: '0 1 1 12 *'
+    # Every day in December and January: the next year's holidays come out around then, but not
+    # on a set day. A run that finds nothing new commits nothing
+    - cron: '0 1 * 12,1 *'
 
 # Nothing, but for the one job that pushes the data
 permissions: {}
