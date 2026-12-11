@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from 'vitest';
 import {
 	cleanScanText,
+	hasFestivalDays,
 	joinDays,
 	parseSchoolCalendar,
 	readCalendar,
@@ -110,4 +111,16 @@ test('rejects a break whose dates do not match its count of days', () => {
 
 test('rejects a calendar without breaks for Penang', () => {
 	expect(() => parseSchoolCalendar(['Lampiran C\nPulau Pinang'])).toThrow(/Found no/);
+});
+
+test('rejects a year whose calendar was read without one of its breaks', () => {
+	const page = 'Pulau Pinang\nCUTI PENGGAL 1, TAHUN 2026\n1\n21.03.2026 - 29.03.2026 9';
+	expect(() => schoolHolidays([[page]], 2026)).toThrow(
+		'The 2026 calendar has no Cuti Pertengahan Tahun, Cuti Penggal 2, Cuti Akhir Persekolahan for Pulau Pinang'
+	);
+});
+
+test("knows which years' festival days are copied by hand", () => {
+	expect(hasFestivalDays(2027)).toBe(true);
+	expect(hasFestivalDays(2028)).toBe(false);
 });

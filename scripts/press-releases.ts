@@ -1,6 +1,7 @@
 // Looks for a new press release from the ministry that adds days off school, and adds the days
 // it gives for Penang to scripts/press-releases.json and the year's file in data/.
 // Writes what it did to the file named by its argument, for a pull request, when it adds any.
+import './problems.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { YearHolidays } from '../src/lib/holidays.ts';
 import {

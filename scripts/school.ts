@@ -75,14 +75,20 @@ export async function readCalendar(pdf: Uint8Array): Promise<string[]> {
 	return text.every((page) => page.trim() === '') ? readScan(pdf) : text;
 }
 
+/** The text of a calendar page published as a picture, a PNG or JPEG, read with OCR */
+export async function readImage(image: Uint8Array): Promise<string> {
+	const dir = await mkdtemp(join(tmpdir(), 'calendar-'));
+	try {
+		await writeFile(join(dir, 'page'), image);
+		return await ocr(join(dir, 'page'));
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+}
+
 const run = promisify(execFile);
 
-/**
- * The text of each page of a scanned calendar, read with Tesseract. The table's ruled lines are
- * painted out first: left in, Tesseract drops the rows between them. Needs poppler-utils,
- * ImageMagick, and tesseract-ocr with its Malay data, tesseract-ocr-msa, as the Scrape workflow
- * installs. A date read wrong still fails, as each break's length is checked against its count.
- */
+/** The text of each page of a scanned calendar, read with OCR */
 async function readScan(pdf: Uint8Array): Promise<string[]> {
 	const dir = await mkdtemp(join(tmpdir(), 'calendar-'));
 	try {
@@ -94,56 +100,65 @@ async function readScan(pdf: Uint8Array): Promise<string[]> {
 			.sort((a, b) => number(a) - number(b));
 
 		const text: string[] = [];
-		for (const page of pages) {
-			const [image, lines, clean] = ['', 'lines-', 'clean-'].map((p) => join(dir, p + page));
-			// the long, thin runs of dark pixels across and down the page, thickened a little
-			await run('convert', [
-				image!,
-				'-colorspace',
-				'Gray',
-				'-threshold',
-				'60%',
-				'-negate',
-				'(',
-				'+clone',
-				'-morphology',
-				'Open',
-				'rectangle:120x1',
-				')',
-				'(',
-				'-clone',
-				'0',
-				'-morphology',
-				'Open',
-				'rectangle:1x120',
-				')',
-				'-delete',
-				'0',
-				'-compose',
-				'Lighten',
-				'-composite',
-				'-morphology',
-				'Dilate',
-				'square:3',
-				lines!
-			]);
-			await run('convert', [
-				image!,
-				'-colorspace',
-				'Gray',
-				lines!,
-				'-compose',
-				'Lighten',
-				'-composite',
-				clean!
-			]);
-			const { stdout } = await run('tesseract', [clean!, '-', '-l', 'msa+eng', '--psm', '6']);
-			text.push(cleanScanText(stdout));
-		}
+		for (const page of pages) text.push(await ocr(join(dir, page)));
 		return text;
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+}
+
+/**
+ * The text of a picture of a calendar page, read with Tesseract. The table's ruled lines are
+ * painted out first: left in, Tesseract drops the rows between them. Needs poppler-utils,
+ * ImageMagick, and tesseract-ocr with its Malay data, tesseract-ocr-msa, as the Scrape workflow
+ * installs. A date read wrong still fails, as each break's length is checked against its count,
+ * and a break left out fails too, as each year's four are checked for.
+ */
+async function ocr(image: string): Promise<string> {
+	const [lines, clean] = [`${image}-lines.png`, `${image}-clean.png`];
+	// the long, thin runs of dark pixels across and down the page, thickened a little
+	await run('convert', [
+		image,
+		'-colorspace',
+		'Gray',
+		'-threshold',
+		'60%',
+		'-negate',
+		'(',
+		'+clone',
+		'-morphology',
+		'Open',
+		'rectangle:120x1',
+		')',
+		'(',
+		'-clone',
+		'0',
+		'-morphology',
+		'Open',
+		'rectangle:1x120',
+		')',
+		'-delete',
+		'0',
+		'-compose',
+		'Lighten',
+		'-composite',
+		'-morphology',
+		'Dilate',
+		'square:3',
+		lines
+	]);
+	await run('convert', [
+		image,
+		'-colorspace',
+		'Gray',
+		lines,
+		'-compose',
+		'Lighten',
+		'-composite',
+		clean
+	]);
+	const { stdout } = await run('tesseract', [clean, '-', '-l', 'msa+eng', '--psm', '6']);
+	return cleanScanText(stdout);
 }
 
 /** What's left of a cell's edge reads as |, and a gap between rows as an empty line */
@@ -187,6 +202,16 @@ export function parseSchoolCalendar(pages: string[]): ByHand[] {
  */
 export function schoolHolidays(calendars: string[][], year: number): Holiday[] {
 	const breaks = calendars.flatMap(parseSchoolCalendar);
+
+	// a break the OCR, or a change to the calendar, left out
+	if (year >= 2026) {
+		const missing = YEAR_BREAKS.filter(
+			(name) => !breaks.some((b) => b.name === name && b.date.startsWith(`${year}-`))
+		);
+		if (missing.length) {
+			throw new Error(`The ${year} calendar has no ${missing.join(', ')} for Pulau Pinang`);
+		}
+	}
 	const added = press.map(({ date, name }) => ({ date, name }));
 
 	return joinDays(
@@ -195,6 +220,18 @@ export function schoolHolidays(calendars: string[][], year: number): Holiday[] {
 			.map((holiday) => ({ ...holiday, type: 'school' as const, tentative: false }))
 	);
 }
+
+// The breaks in each year's calendar, from 2026, when a school year became a calendar year
+const YEAR_BREAKS = [
+	'Cuti Penggal 1',
+	'Cuti Pertengahan Tahun',
+	'Cuti Penggal 2',
+	'Cuti Akhir Persekolahan'
+];
+
+/** Whether a year's festival days, which can't be read from its calendar, are in BY_HAND */
+export const hasFestivalDays = (year: number) =>
+	BY_HAND[year]?.some((holiday) => holiday.name.startsWith('Cuti Perayaan')) ?? false;
 
 /**
  * Holidays by date, with those of one name that run on from each other made one: 19 to 20 March

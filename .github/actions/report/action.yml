@@ -1,0 +1,60 @@
+name: Report a failed run
+description: >
+  Opens an issue when a scheduled run fails, saying what to fix, and closes it once a run
+  succeeds. A run that fails again while the issue is open updates it, and comments when what
+  failed has changed.
+
+inputs:
+  title:
+    description: The issue's title, one for each workflow
+    required: true
+  problems:
+    description: The file the run wrote its problems to, one a line, each saying what to do
+    required: true
+  failed:
+    description: Whether the run failed
+    required: true
+  token:
+    description: A token that can write issues
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TITLE: ${{ inputs.title }}
+        PROBLEMS: ${{ inputs.problems }}
+        FAILED: ${{ inputs.failed }}
+        RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" |
+          jq --arg title "$TITLE" 'map(select(.title == $title and .user.login == "github-actions[bot]"))[0].number // empty')
+
+        if [ "$FAILED" != true ]; then
+          if [ -n "$open" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="Fixed: [this run]($RUN) went through."
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed -f state_reason=completed >/dev/null
+          fi
+          exit 0
+        fi
+
+        if [ -s "$PROBLEMS" ]; then
+          problems=$(cat "$PROBLEMS")
+        else
+          problems="- A step failed before the run could say why. [The run]($RUN) shows which, and its log the error."
+        fi
+        body="$(printf 'The [last run](%s) failed, on %s.\n\nTo fix:\n\n%s\n\nThis closes itself after a run that goes through. To check a fix, run the workflow again from the Actions tab.' "$RUN" "$(date -u '+%-d %b %Y')" "$problems")"
+
+        if [ -z "$open" ]; then
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$body" --jq .html_url
+          exit 0
+        fi
+
+        # the same problems again aren't news: the issue is brought up to date without a comment
+        old=$(gh api "repos/$GITHUB_REPOSITORY/issues/$open" --jq .body)
+        gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f body="$body" >/dev/null
+        if [[ "$old" != *"$problems"* ]]; then
+          gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$(printf '[This run](%s) failed differently:\n\n%s' "$RUN" "$problems")" >/dev/null
+        fi

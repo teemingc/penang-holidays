@@ -1,9 +1,10 @@
+import { report } from './problems.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Holiday, YearHolidays } from '../src/lib/holidays.ts';
 import { translate } from '../src/lib/names.ts';
-import { SOURCE_URL, schoolSourceUrls } from '../src/lib/source.ts';
+import { SCHOOL_SOURCE_URL, SOURCE_URL, schoolSourceUrls } from '../src/lib/source.ts';
 import { parseHolidayPage } from './parse.ts';
-import { readCalendar, schoolHolidays } from './school.ts';
+import { hasFestivalDays, readCalendar, readImage, schoolHolidays } from './school.ts';
 
 const DATA_DIR = new URL('../data/', import.meta.url);
 
@@ -13,7 +14,16 @@ const USER_AGENT =
 
 const requested = process.argv.slice(2).map(Number);
 
-const published = parseHolidayPage(await (await fetchSource(SOURCE_URL)).text());
+let published;
+try {
+	published = parseHolidayPage(await (await fetchSource(SOURCE_URL)).text());
+	if (published.length === 0) throw new Error('it lists no years');
+} catch (error) {
+	throw new Error(
+		`The state's public holidays page couldn't be read (${error instanceof Error ? error.message : error}). If ${SOURCE_URL} has moved or changed, update SOURCE_URL in src/lib/source.ts or parseHolidayPage in scripts/parse.ts`,
+		{ cause: error }
+	);
+}
 
 // The years after the last one the portal lists, up to next year: the ministry's school calendar
 // can come out before the state lists that year's public holidays
@@ -37,7 +47,13 @@ for (const wantedYear of wanted) {
 			console.log(message);
 			continue;
 		}
-		console.log(`The state hasn't listed ${year.year}'s public holidays yet`);
+		const message = `The state hasn't listed ${year.year}'s public holidays on ${SOURCE_URL} yet`;
+		// by the time the year has begun they're out, maybe somewhere else
+		if (year.year <= new Date().getFullYear()) {
+			report(
+				`${message}, and the year has begun. If they're out on another page, update SOURCE_URL in src/lib/source.ts`
+			);
+		} else console.log(message);
 	}
 
 	// by date, a public holiday before a school holiday that starts the same day
@@ -57,46 +73,73 @@ const untranslated = new Set(
 		.filter((name) => !translate(name, 'en') || !translate(name, 'zh'))
 );
 for (const name of untranslated) {
-	console.warn(`No English or Chinese name for "${name}"; add them to src/lib/names.ts`);
+	report(`No English or Chinese name for "${name}": add them to src/lib/names.ts`);
 }
 
 /**
- * The year's school holidays from the ministry's calendars. The ministry has no calendar for a
- * year it hasn't published yet, or published under another name: it redirects to a page of its
- * site instead. Then, or when a calendar can't be fetched, or the year has gone by, the school
- * holidays already in the year's file are kept.
+ * The year's school holidays from the ministry's calendars, or when they can't be had, or the
+ * year has gone by, the ones already in the year's file
  */
 async function scrapeSchoolHolidays(year: number): Promise<Holiday[]> {
 	// a year gone by is over and done with, so its calendars are only fetched when it's asked for
 	const settled = year < new Date().getFullYear() && !requested.includes(year);
-
-	if (!settled) {
-		let calendars: string[][] = [];
-		try {
-			calendars = await Promise.all(schoolSourceUrls(year).map(fetchCalendar));
-			return schoolHolidays(calendars, year);
-		} catch (error) {
-			console.warn(`${error}; keeping the school holidays ${year} already has`);
-			// a calendar that came but couldn't be read: its text, folded in the log, to see what changed
-			for (const [n, page] of calendars.flat().entries()) {
-				if (page.trim() === '') continue;
-				console.log(`::group::${year} calendar, page ${n + 1}\n${page}\n::endgroup::`);
-			}
-		}
-	}
+	const read = settled ? null : await readSchoolCalendars(year);
+	if (read) return read;
 
 	const existing = await readFile(new URL(`${year}.json`, DATA_DIR), 'utf8').catch(() => null);
 	const holidays = existing ? (JSON.parse(existing) as YearHolidays).holidays : [];
 	return holidays.filter((h) => h.type === 'school');
 }
 
-async function fetchCalendar(url: string): Promise<string[]> {
-	const response = await fetchSource(url);
-	if (!response.headers.get('content-type')?.includes('pdf')) {
-		throw new Error(`No school calendar at ${url}`);
+/**
+ * The school holidays in the ministry's calendars for a year, or null when they can't be had. A
+ * calendar the ministry hasn't put out yet isn't there: it redirects to a page of its site. That
+ * counts as a problem from December of the year before, when it's usually out: by then it may
+ * well be out under another name, as 2027's was.
+ */
+async function readSchoolCalendars(year: number): Promise<Holiday[] | null> {
+	const calendars: string[][] = [];
+	for (const url of schoolSourceUrls(year)) {
+		try {
+			calendars.push(await fetchCalendar(url));
+		} catch (error) {
+			const message = `The ministry's ${year} school calendar isn't at ${url} (${error}). If it's out on ${SCHOOL_SOURCE_URL}, add its address to SESSION_YEARS in src/lib/source.ts`;
+			if (Date.now() >= Date.UTC(year - 1, 11, 1)) report(message);
+			else console.log(message);
+			return null;
+		}
 	}
 
-	return readCalendar(new Uint8Array(await response.arrayBuffer()));
+	try {
+		const holidays = schoolHolidays(calendars, year);
+		if (!hasFestivalDays(year)) {
+			report(
+				`${year}'s days off school for festivals aren't in yet. Copy them from the table of them in the calendar (Lampiran C) into BY_HAND in scripts/school.ts`
+			);
+		}
+		return holidays;
+	} catch (error) {
+		report(
+			`The ministry's ${year} school calendar couldn't be read: ${error instanceof Error ? error.message : error}. What was read of it is in the run's log. Fix how it's read in scripts/school.ts, or copy its breaks into BY_HAND there. Until then ${year} keeps the school holidays it had`
+		);
+		// folded in the log, to see what changed
+		for (const [n, page] of calendars.flat().entries()) {
+			if (page.trim() === '') continue;
+			console.log(`::group::${year} calendar, page ${n + 1}\n${page}\n::endgroup::`);
+		}
+		return null;
+	}
+}
+
+/** A calendar's pages: a PDF, or a picture of one page */
+async function fetchCalendar(url: string): Promise<string[]> {
+	const response = await fetchSource(url);
+	const type = response.headers.get('content-type') ?? '';
+	const file = new Uint8Array(await response.arrayBuffer());
+
+	if (type.includes('pdf')) return readCalendar(file);
+	if (/^image\/(?:png|jpeg)/.test(type)) return [await readImage(file)];
+	throw new Error(`it sent ${type || 'no content type'}, not a calendar`);
 }
 
 // The portal is slow and drops connections now and then, so retry a few times

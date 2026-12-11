@@ -24,6 +24,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      # to open an issue when the run fails
+      issues: write
     steps:
       # The token isn't left in the checkout, so nothing that runs before the last step has it:
       # not a dependency's install script, nor the code that reads what the sources send
@@ -38,9 +40,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # to read a school calendar that's a scan, as 2027's is
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils imagemagick tesseract-ocr tesseract-ocr-msa
-      - run: pnpm scrape $YEARS
+      # What it can't do it writes to PROBLEMS_FILE, and still writes what it can, for the steps
+      # after it to test and push. The run fails at the end
+      - run: pnpm scrape $YEARS || echo SCRAPE_FAILED=true >> "$GITHUB_ENV"
         env:
           YEARS: ${{ inputs.years }}
+          PROBLEMS_FILE: ${{ runner.temp }}/problems.md
       - run: pnpm test
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -56,3 +61,14 @@ jobs:
           git add data
           git commit -m "Update holidays: $(git diff --cached --name-only -- 'data/[0-9]*.json' | xargs -n1 basename | sed 's/.json//' | paste -sd, -)"
           git push
+      - name: Fail if the scrape couldn't do everything
+        if: env.SCRAPE_FAILED
+        run: exit 1
+      # An issue on the repository says what failed and what to do. A run for some years only
+      # doesn't close it, as it doesn't check the rest
+      - if: ${{ !cancelled() && (job.status == 'failure' || !inputs.years) }}
+        uses: ./.github/actions/report
+        with:
+          title: The holidays scrape failed
+          problems: ${{ runner.temp }}/problems.md
+          failed: ${{ job.status == 'failure' }}

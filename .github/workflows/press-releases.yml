@@ -27,6 +27,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # to open an issue when the run fails
+      issues: write
     steps:
       # The token isn't left in the checkout, so nothing that runs before the last step has it:
       # not a dependency's install script, nor the code that reads what the ministry's site sends
@@ -40,6 +42,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/press-releases.ts "$RUNNER_TEMP/pull-request.md"
+        env:
+          PROBLEMS_FILE: ${{ runner.temp }}/problems.md
       - run: pnpm test
       - name: Open or update the pull request
         env:
@@ -67,3 +71,10 @@ jobs:
               --title 'Add the days off school from a ministry press release' \
               --body-file "$RUNNER_TEMP/pull-request.md"
           fi
+      # An issue on the repository says what failed and what to do
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/report
+        with:
+          title: The school holiday press release check failed
+          problems: ${{ runner.temp }}/problems.md
+          failed: ${{ job.status == 'failure' }}
