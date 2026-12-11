@@ -20,7 +20,9 @@ const SESSIONS = {
 const SESSION_YEARS: Record<number, string[]> = {
 	2023: [SESSIONS['2022/2023']],
 	2024: [SESSIONS['2024/2025']],
-	2025: [SESSIONS['2024/2025'], SESSIONS['2025/2026']]
+	2025: [SESSIONS['2024/2025'], SESSIONS['2025/2026']],
+	// named Kalendar Akademik Tahun 2027, where 2026's was Kalendar Akademik 2026
+	2027: [`${MOE}/Kalendar%20Akademik%20Tahun%202027.pdf`]
 };
 
 /**
