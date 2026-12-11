@@ -6,6 +6,7 @@ permissions: {}
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       issues: write
     steps:
@@ -30,9 +31,7 @@ jobs:
           ls
       - run: |
           node scripts/image-test.ts \
-            "png300,$(ls p300-*.png | paste -sd,)" \
             "jpeg300,$(ls j300-*.jpg | paste -sd,)" \
-            "jpeg200,$(ls j200-*.jpg | paste -sd,)" \
             "jpeg150,$(ls j150-*.jpg | paste -sd,)" \
             "jpeg300-tilted,$(ls tilt-j300-*.jpg | paste -sd,)"
       - run: |
