@@ -27,23 +27,12 @@ jobs:
           pdftoppm -r 300 -jpeg -jpegopt quality=80 cal.pdf j300
           pdftoppm -r 200 -jpeg -jpegopt quality=75 cal.pdf j200
           pdftoppm -r 150 -jpeg -jpegopt quality=75 cal.pdf j150
-          for f in j300-*.jpg; do convert "$f" -rotate 1.5 -background white -flatten -quality 70 "tilt-$f"; done
+          for f in j300-*.jpg; do convert "$f" -rotate 1.5 -background white -flatten -quality 70 "tilt-$f"; convert "$f" -rotate -3 -background white -flatten -quality 70 "tilt3-$f"; done
           ls
       - run: |
           node scripts/image-test.ts \
             "jpeg300,$(ls j300-*.jpg | paste -sd,)" \
             "jpeg150,$(ls j150-*.jpg | paste -sd,)" \
-            "jpeg300-tilted,$(ls tilt-j300-*.jpg | paste -sd,)"
-      - run: |
-          echo "- The ministry's 2099 school calendar isn't at https://example.invalid (a test). Ignore this issue, a test of the failure report: it closes itself in a minute" > "$RUNNER_TEMP/problems.md"
-      - uses: ./.github/actions/report
-        with:
-          title: Test of the failure report
-          problems: ${{ runner.temp }}/problems.md
-          failed: true
-      - run: sleep 20
-      - uses: ./.github/actions/report
-        with:
-          title: Test of the failure report
-          problems: ${{ runner.temp }}/problems.md
-          failed: false
+            "jpeg300-tilted,$(ls tilt-j300-*.jpg | paste -sd,)" \
+            "jpeg300-tilted3,$(ls tilt3-j300-*.jpg | paste -sd,)" \
+            "png300,$(ls p300-*.png | paste -sd,)"

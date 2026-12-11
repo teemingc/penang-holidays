@@ -115,10 +115,12 @@ async function readScan(pdf: Uint8Array): Promise<string[]> {
  * and a break left out fails too, as each year's four are checked for.
  */
 async function ocr(image: string): Promise<string> {
-	const [lines, clean] = [`${image}-lines.png`, `${image}-clean.png`];
+	const [straight, lines, clean] = ['straight', 'lines', 'clean'].map((s) => `${image}-${s}.png`);
+	// turned level, as a photo may be a little askew, and the table's lines must run straight
+	await run('convert', [image, '-deskew', '40%', '+repage', straight]);
 	// the long, thin runs of dark pixels across and down the page, thickened a little
 	await run('convert', [
-		image,
+		straight,
 		'-colorspace',
 		'Gray',
 		'-threshold',
