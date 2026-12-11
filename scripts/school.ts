@@ -63,6 +63,10 @@ export async function readCalendar(pdf: Uint8Array): Promise<string[]> {
  * into the next, so its breaks can be in either.
  */
 export function parseSchoolCalendar(pages: string[]): ByHand[] {
+	if (pages.every((page) => page.trim() === '')) {
+		throw new Error('The calendar is a scan with no text: copy its breaks into BY_HAND');
+	}
+
 	// the page of festive days names Penang too, but has no breaks
 	const breaks = pages
 		.filter((page) => /Pulau\s+Pinang/.test(page))

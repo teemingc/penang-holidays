@@ -79,6 +79,7 @@ async function scrapeSchoolHolidays(year: number): Promise<Holiday[]> {
 			console.warn(`${error}; keeping the school holidays ${year} already has`);
 			// a calendar that came but couldn't be read: its text, folded in the log, to see what changed
 			for (const [n, page] of calendars.flat().entries()) {
+				if (page.trim() === '') continue;
 				console.log(`::group::${year} calendar, page ${n + 1}\n${page}\n::endgroup::`);
 			}
 		}
