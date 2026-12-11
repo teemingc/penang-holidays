@@ -35,7 +35,8 @@ jobs:
             "jpeg200,$(ls j200-*.jpg | paste -sd,)" \
             "jpeg150,$(ls j150-*.jpg | paste -sd,)" \
             "jpeg300-tilted,$(ls tilt-j300-*.jpg | paste -sd,)"
-      - run: echo "- The ministry's 2099 school calendar isn't at https://example.invalid (a test). Ignore this issue: it's a test of the failure report, and closes itself in a minute" > "$RUNNER_TEMP/problems.md"
+      - run: |
+          echo "- The ministry's 2099 school calendar isn't at https://example.invalid (a test). Ignore this issue, a test of the failure report: it closes itself in a minute" > "$RUNNER_TEMP/problems.md"
       - uses: ./.github/actions/report
         with:
           title: Test of the failure report
