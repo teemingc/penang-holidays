@@ -70,7 +70,8 @@ const BY_HAND: Record<number, ByHand[]> = {
  * 2027's is, has no text, so it's read with OCR
  */
 export async function readCalendar(pdf: Uint8Array): Promise<string[]> {
-	const { text } = await extractText(pdf);
+	// a copy, as reading the PDF hands its buffer over and leaves it empty for the OCR
+	const { text } = await extractText(pdf.slice());
 	return text.every((page) => page.trim() === '') ? readScan(pdf) : text;
 }
 
