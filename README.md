@@ -111,8 +111,8 @@ To run it locally (Node 24+):
 
 ```sh
 pnpm install
-pnpm scrape          # every year currently on the portal
-pnpm scrape 2027     # only 2027; fails if it isn't published yet
+pnpm scrape          # every year on the portal, and next year's school holidays if the state hasn't listed it yet
+pnpm scrape 2027     # only 2027; fails if neither the state nor the ministry has published it
 ```
 
 The portal only shows the last few years. Files for years that drop off are kept.

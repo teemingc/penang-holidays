@@ -14,22 +14,35 @@ const USER_AGENT =
 const requested = process.argv.slice(2).map(Number);
 
 const published = parseHolidayPage(await (await fetchSource(SOURCE_URL)).text());
-const years = requested.length
-	? published.filter(({ year }) => requested.includes(year))
-	: published;
 
-for (const year of requested) {
-	if (!years.some((y) => y.year === year)) {
-		throw new Error(
-			`${year} is not published yet. Available: ${published.map((y) => y.year).join(', ')}`
-		);
-	}
-}
+// The years after the last one the portal lists, up to next year: the ministry's school calendar
+// can come out before the state lists that year's public holidays
+const latest = Math.max(...published.map((y) => y.year));
+const upcoming = Array.from(
+	{ length: Math.max(0, new Date().getFullYear() + 1 - latest) },
+	(_, i) => latest + 1 + i
+);
 
-for (const year of years) {
+const wanted = requested.length ? requested : [...published.map((y) => y.year), ...upcoming];
+const years: YearHolidays[] = [];
+
+for (const wantedYear of wanted) {
+	const year = published.find((y) => y.year === wantedYear) ?? { year: wantedYear, holidays: [] };
 	const school = await scrapeSchoolHolidays(year.year);
+
+	if (year.holidays.length === 0) {
+		if (school.length === 0) {
+			const message = `${year.year} is not published yet, by the state or the ministry. The state has: ${published.map((y) => y.year).join(', ')}`;
+			if (requested.length) throw new Error(message);
+			console.log(message);
+			continue;
+		}
+		console.log(`The state hasn't listed ${year.year}'s public holidays yet`);
+	}
+
 	// by date, a public holiday before a school holiday that starts the same day
 	year.holidays = [...year.holidays, ...school].sort((a, b) => a.date.localeCompare(b.date));
+	years.push(year);
 
 	await writeJson(`${year.year}.json`, year);
 	console.log(
