@@ -14,6 +14,7 @@ type Names = Record<Language, string>;
 
 const names = new Map<string, Names>([
 	['Tahun Baru Cina', { en: 'Chinese New Year', zh: '农历新年' }],
+	['Tahun Baru Cina (Hari Kedua)', { en: 'Chinese New Year (Second Day)', zh: '农历新年第二天' }],
 	['Hari Thaipusam', { en: 'Thaipusam', zh: '大宝森节' }],
 	['Hari Nuzul Al-Quran', { en: 'Nuzul Al-Quran Day', zh: '可兰经降世日' }],
 	['Hari Raya Puasa', { en: 'Eid al-Fitr', zh: '开斋节' }],
@@ -27,7 +28,13 @@ const names = new Map<string, Names>([
 		'Hari Keputeraan Seri Paduka Baginda Yang di-Pertuan Agong',
 		{ en: 'Birthday of HM Yang di-Pertuan Agong', zh: '最高元首诞辰' }
 	],
+	[
+		'Hari Keputeraan Rasmi Seri Paduka Baginda Yang di-Pertuan Agong',
+		{ en: 'Birthday of HM Yang di-Pertuan Agong', zh: '最高元首诞辰' }
+	],
 	['Awal Muharram (Maal Hijrah)', { en: 'Islamic New Year', zh: '回历新年' }],
+	['Awal Muharam (Maal Hijrah)', { en: 'Islamic New Year', zh: '回历新年' }],
+	['Awal Muharam', { en: 'Islamic New Year', zh: '回历新年' }],
 	[
 		'Hari Ulang Tahun Perisytiharan Tapak Warisan Dunia',
 		{ en: 'George Town Heritage Day', zh: '乔治市世界遗产日' }
@@ -41,6 +48,11 @@ const names = new Map<string, Names>([
 		'Hari Keputeraan Nabi Muhamad S.A.W (Maulidur Rasul)',
 		{ en: "Prophet Muhammad's Birthday", zh: '先知穆罕默德诞辰' }
 	],
+	[
+		'Hari Keputeraan Nabi Muhammad S.A.W (Maulidur Rasul)',
+		{ en: "Prophet Muhammad's Birthday", zh: '先知穆罕默德诞辰' }
+	],
+	['Maulidur Rasul', { en: "Prophet Muhammad's Birthday", zh: '先知穆罕默德诞辰' }],
 	['Hari Malaysia', { en: 'Malaysia Day', zh: '马来西亚日' }],
 	['Hari Deepavali', { en: 'Diwali', zh: '屠妖节' }],
 	['Hari Krismas', { en: 'Christmas Day', zh: '圣诞节' }]

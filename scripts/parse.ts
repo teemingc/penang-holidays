@@ -29,6 +29,14 @@ const SECTION_PATTERN = /HARI KELEPASAN AM\s*\((PERSEKUTUAN|NEGERI)\)/i;
 const TENTATIVE_PATTERN = /\(\s*\*\s*\)/;
 const DAY_COUNT_PATTERN = /\(\s*\d+\s*hari\s*\)/i;
 
+// matches ['03-10','Hari Raya Puasa','P',1] where the 1 marks a tentative holiday
+const SCRIPT_HOLIDAY_PATTERN =
+	/\[\s*'(\d{2}-\d{2})'\s*,\s*'([^']+)'\s*,\s*'([PNG])'\s*(?:,\s*([01])\s*)?\]/g;
+const SCRIPT_DATE_PATTERN = /'\d{2}-\d{2}'/g;
+
+// G is a replacement day, which the portal lists with the federal holidays
+const SCRIPT_TYPES: Record<string, HolidayType> = { P: 'federal', N: 'state', G: 'federal' };
+
 /**
  * Parses every "Cuti Umum Tahun {year}" tab on the portal's public holiday page.
  */
@@ -44,7 +52,8 @@ export function parseHolidayPage(html: string): YearHolidays[] {
 		const pane = root.getElementById(link.getAttribute('href')!.slice(1));
 		if (!pane) throw new Error(`Could not find the tab content for ${year}`);
 
-		const holidays = parseYear(pane, year);
+		const tables = parseYear(pane, year);
+		const holidays = tables.length > 0 ? tables : parseScript(pane, year);
 		if (holidays.length === 0) throw new Error(`Found no holidays in the ${year} tab`);
 
 		years.push({ year, holidays });
@@ -96,6 +105,31 @@ function parseYear(pane: HTMLElement, year: number): Holiday[] {
 				});
 			});
 		}
+	}
+
+	return holidays.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** reads a tab whose holidays are drawn in the browser by an inline script */
+function parseScript(pane: HTMLElement, year: number): Holiday[] {
+	const script = pane
+		.querySelectorAll('script')
+		.map((element) => element.textContent)
+		.join('\n');
+
+	const holidays = [...script.matchAll(SCRIPT_HOLIDAY_PATTERN)].map(
+		([, date, name, type, tentative]): Holiday => ({
+			date: `${year}-${date}`,
+			name: clean(name!),
+			type: SCRIPT_TYPES[type!]!,
+			tentative: tentative === '1'
+		})
+	);
+
+	// a holiday written another way would otherwise go missing silently
+	const dates = script.match(SCRIPT_DATE_PATTERN)?.length ?? 0;
+	if (holidays.length !== dates) {
+		throw new Error(`Read ${holidays.length} of the ${dates} holidays in the ${year} tab's script`);
 	}
 
 	return holidays.sort((a, b) => a.date.localeCompare(b.date));
