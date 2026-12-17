@@ -2,9 +2,39 @@
 	"year": 2027,
 	"holidays": [
 		{
+			"date": "2027-01-01",
+			"name": "Tahun Baru 2027",
+			"type": "state",
+			"tentative": false
+		},
+		{
+			"date": "2027-01-22",
+			"name": "Hari Thaipusam",
+			"type": "state",
+			"tentative": false
+		},
+		{
 			"date": "2027-02-05",
 			"name": "Cuti Perayaan Tahun Baru Cina",
 			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-02-06",
+			"name": "Tahun Baru Cina",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-02-07",
+			"name": "Tahun Baru Cina (Hari Kedua)",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-02-08",
+			"name": "Cuti Ganti Tahun Baru Cina",
+			"type": "federal",
 			"tentative": false
 		},
 		{
@@ -15,6 +45,12 @@
 			"tentative": false
 		},
 		{
+			"date": "2027-02-24",
+			"name": "Hari Nuzul Al-Quran",
+			"type": "state",
+			"tentative": false
+		},
+		{
 			"date": "2027-03-06",
 			"endDate": "2027-03-14",
 			"name": "Cuti Penggal 1",
@@ -22,10 +58,40 @@
 			"tentative": false
 		},
 		{
+			"date": "2027-03-10",
+			"name": "Hari Raya Puasa",
+			"type": "federal",
+			"tentative": true
+		},
+		{
+			"date": "2027-03-11",
+			"name": "Hari Raya Puasa (Hari Kedua)",
+			"type": "federal",
+			"tentative": true
+		},
+		{
+			"date": "2027-05-01",
+			"name": "Hari Pekerja",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-05-17",
+			"name": "Hari Raya Qurban",
+			"type": "federal",
+			"tentative": true
+		},
+		{
 			"date": "2027-05-18",
 			"endDate": "2027-05-19",
 			"name": "Cuti Perayaan Hari Raya Qurban",
 			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-05-20",
+			"name": "Hari Wesak",
+			"type": "federal",
 			"tentative": false
 		},
 		{
@@ -42,6 +108,48 @@
 			"tentative": false
 		},
 		{
+			"date": "2027-06-06",
+			"name": "Awal Muharam (Maal Hijrah)",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-06-07",
+			"name": "Hari Keputeraan Rasmi Seri Paduka Baginda Yang di-Pertuan Agong",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-06-08",
+			"name": "Cuti Ganti Awal Muharam",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-07-07",
+			"name": "Hari Ulang Tahun Perisytiharan Tapak Warisan Dunia",
+			"type": "state",
+			"tentative": false
+		},
+		{
+			"date": "2027-07-10",
+			"name": "Hari Jadi Tuan Yang Terutama Yang di-Pertua Negeri Pulau Pinang",
+			"type": "state",
+			"tentative": false
+		},
+		{
+			"date": "2027-08-15",
+			"name": "Hari Keputeraan Nabi Muhammad S.A.W (Maulidur Rasul)",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-08-16",
+			"name": "Cuti Ganti Maulidur Rasul",
+			"type": "federal",
+			"tentative": false
+		},
+		{
 			"date": "2027-08-28",
 			"endDate": "2027-09-05",
 			"name": "Cuti Penggal 2",
@@ -49,10 +157,28 @@
 			"tentative": false
 		},
 		{
+			"date": "2027-08-31",
+			"name": "Hari Kebangsaan",
+			"type": "federal",
+			"tentative": false
+		},
+		{
+			"date": "2027-09-16",
+			"name": "Hari Malaysia",
+			"type": "federal",
+			"tentative": false
+		},
+		{
 			"date": "2027-10-27",
 			"name": "Cuti Perayaan Hari Deepavali",
 			"type": "school",
 			"tentative": false
+		},
+		{
+			"date": "2027-10-28",
+			"name": "Hari Deepavali",
+			"type": "federal",
+			"tentative": true
 		},
 		{
 			"date": "2027-10-29",
@@ -65,6 +191,12 @@
 			"endDate": "2027-12-31",
 			"name": "Cuti Akhir Persekolahan",
 			"type": "school",
+			"tentative": false
+		},
+		{
+			"date": "2027-12-25",
+			"name": "Hari Krismas",
+			"type": "federal",
 			"tentative": false
 		}
 	]

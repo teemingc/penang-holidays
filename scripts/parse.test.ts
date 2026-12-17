@@ -60,6 +60,34 @@ test('parses the 2026 tab', () => {
 	});
 });
 
+test('reads a tab drawn by a script', async () => {
+	const tab = await readFile(new URL('fixtures/info-cuti-umum-2027.html', import.meta.url), 'utf8');
+	const [year, ...others] = parseHolidayPage(tab);
+
+	expect(others).toEqual([]);
+	expect(year!.year).toBe(2027);
+	expect(year!.holidays).toHaveLength(22);
+	expect(year!.holidays.slice(3, 7)).toEqual([
+		{
+			date: '2027-02-07',
+			name: 'Tahun Baru Cina (Hari Kedua)',
+			type: 'federal',
+			tentative: false
+		},
+		{ date: '2027-02-08', name: 'Cuti Ganti Tahun Baru Cina', type: 'federal', tentative: false },
+		{ date: '2027-02-24', name: 'Hari Nuzul Al-Quran', type: 'state', tentative: false },
+		{ date: '2027-03-10', name: 'Hari Raya Puasa', type: 'federal', tentative: true }
+	]);
+});
+
+test('rejects a holiday in a script that it cannot read', async () => {
+	const tab = await readFile(new URL('fixtures/info-cuti-umum-2027.html', import.meta.url), 'utf8');
+
+	expect(() => parseHolidayPage(tab.replace("'Hari Wesak','P'", "'Hari Wesak','X'"))).toThrow(
+		'Read 21 of the 22 holidays'
+	);
+});
+
 test('repeats a single name across a multi-day row', () => {
 	expect(
 		holidaysIn(2026)
