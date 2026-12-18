@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { SCHOOLS, findLink, readSchool, type School } from './schools/index.ts';
 import { tenby } from './schools/pages.ts';
 import { straits } from './schools/pdfs.ts';
-import { arrange, events, type Cell } from './schools/shared.ts';
+import { arrange, events, yearly, type Cell } from './schools/shared.ts';
 
 type Dates = [name: string, date: string, endDate?: string][];
 
@@ -365,4 +365,19 @@ test("puts an August at the end of a list in the year after the calendar's first
 		'2027-01-05',
 		'2027-08-23'
 	]);
+});
+
+test('keeps the commoner name for a day listed twice, whichever comes first', () => {
+	const days = [
+		{ name: 'Cuti Tambahan KPM', date: '2026-02-16' },
+		{ name: 'Cuti Tambahan KPM', date: '2026-03-19' },
+		{ name: '开斋节额外假期', date: '2026-03-20' },
+		{ name: 'Cuti Tambahan KPM', date: '2026-03-20' }
+	];
+	const holidays = [
+		{ name: 'Cuti Tambahan KPM', date: '2026-02-16' },
+		{ name: 'Cuti Tambahan KPM', date: '2026-03-19', endDate: '2026-03-20' }
+	];
+	expect(yearly(2026, days).holidays).toEqual(holidays);
+	expect(yearly(2026, days.toReversed()).holidays).toEqual(holidays);
 });

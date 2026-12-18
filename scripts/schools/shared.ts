@@ -169,8 +169,14 @@ export function yearly(year: number, entries: Span[]): Read {
  */
 function join(holidays: Span[]): Span[] {
 	const joined: Span[] = [];
+	const count = (name: string) => holidays.filter((h) => h.name === name).length;
 	const sorted = holidays.toSorted(
-		(a, b) => a.date.localeCompare(b.date) || last(b).localeCompare(last(a))
+		(a, b) =>
+			a.date.localeCompare(b.date) ||
+			last(b).localeCompare(last(a)) ||
+			// a feed lists a day's events in any order, so the name it keeps is the commoner one
+			count(b.name) - count(a.name) ||
+			(a.name < b.name ? -1 : 1)
 	);
 
 	for (const holiday of sorted) {
