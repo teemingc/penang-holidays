@@ -15,6 +15,7 @@ type Body = {
 	holidays?: (Holiday & { originalName?: string })[];
 	years?: number[];
 	error?: string;
+	school?: { id: string; years: string[] };
 };
 
 async function call(response: Response | Promise<Response>) {
@@ -38,7 +39,7 @@ function event<T extends (...args: never[]) => unknown>(
 }
 
 test('lists available years', async () => {
-	const { status, body } = await call(getYears({} as Event<typeof getYears>));
+	const { status, body } = await call(getYears(event<typeof getYears>({}, '/years')));
 	expect(status).toBe(200);
 	expect(body.years).toContain(2026);
 });
@@ -232,4 +233,73 @@ test('rejects a type there are no holidays of', async () => {
 		expect(status).toBe(400);
 		expect(body.error).toBe('type must be one or more of federal, state, school');
 	}
+});
+
+test("returns a private school's holidays in place of the government schools', when asked", async () => {
+	const params = { year: '2027' };
+	const { status, body } = await call(getYear(event<typeof getYear>(params, '/2027?school=tenby')));
+	expect(status).toBe(200);
+	expect(body.school).toEqual({
+		id: 'tenby',
+		name: 'Tenby International School Penang',
+		kind: 'international',
+		source: 'https://www.tenby.edu.my/penang/calendar',
+		years: ['2026/2027']
+	});
+
+	const school = body.holidays?.filter((h) => h.type === 'school');
+	expect(school?.[0]).toEqual({
+		date: '2026-12-11',
+		endDate: '2027-01-04',
+		name: 'End of Term 1 Break',
+		type: 'school',
+		tentative: false
+	});
+	expect(school?.at(-1)?.date).toBe('2027-07-07');
+	expect(body.holidays?.filter((h) => h.type !== 'school')).toHaveLength(22);
+});
+
+test("returns a private school's holidays in a month", async () => {
+	const params = { year: '2026', month: '10' };
+	const path = '/2026/10?school=tenby&type=school';
+	const { body } = await call(getMonth(event<typeof getMonth>(params, path)));
+	expect(body.holidays).toEqual([
+		{
+			date: '2026-10-05',
+			endDate: '2026-10-09',
+			name: 'Mid Term Break',
+			type: 'school',
+			tentative: false
+		}
+	]);
+});
+
+test('says which schools and years there are when one is not found', async () => {
+	const unknown = await call(
+		getYear(event<typeof getYear>({ year: '2026' }, '/2026?school=hogwarts'))
+	);
+	expect(unknown.status).toBe(400);
+	expect(unknown.body.error).toContain('tenby');
+
+	const early = await call(getYear(event<typeof getYear>({ year: '2025' }, '/2025?school=tenby')));
+	expect(early.status).toBe(404);
+	expect(early.body.years).toEqual([2026, 2027]);
+
+	const years = await call(getYears(event<typeof getYears>({}, '/years?school=tenby')));
+	expect(years.body.years).toEqual([2026, 2027]);
+});
+
+test("returns an independent school's holidays for its calendar year", async () => {
+	const path = '/2027/3?school=jitsin&type=school';
+	const { body } = await call(getMonth(event<typeof getMonth>({ year: '2027', month: '3' }, path)));
+	expect(body.school?.years).toEqual(['2027']);
+	expect(body.holidays).toEqual([
+		{
+			date: '2027-03-06',
+			endDate: '2027-03-14',
+			name: '学校假期',
+			type: 'school',
+			tentative: false
+		}
+	]);
 });

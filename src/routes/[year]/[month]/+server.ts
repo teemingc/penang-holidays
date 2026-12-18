@@ -1,11 +1,15 @@
 import { getYear } from '#lib/holidays.js';
+import { yearsIn } from '#lib/private-schools.js';
 import { chooseLanguage } from '#lib/server/language.js';
 import {
+	chooseSchool,
 	chooseTypes,
 	inMonth,
 	json,
 	languageNotFound,
 	named,
+	schoolNotFound,
+	schoolYearNotFound,
 	typeNotFound,
 	yearNotFound
 } from '#lib/server/response.js';
@@ -26,5 +30,9 @@ export const GET: RequestHandler = ({ params, url, request }) => {
 	const types = chooseTypes(url);
 	if (!types) return typeNotFound();
 
-	return named(inMonth(year, month, chosen.language, types), chosen);
+	const school = chooseSchool(url);
+	if (school === null) return schoolNotFound();
+	if (school && yearsIn(school, year.year).length === 0) return schoolYearNotFound(school, year);
+
+	return named(inMonth(year, month, chosen.language, types, school), chosen);
 };
