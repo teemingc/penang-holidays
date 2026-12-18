@@ -1,4 +1,5 @@
 import { report } from './problems.ts';
+import { fetchSource } from './fetch.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Holiday, YearHolidays } from '../src/lib/holidays.ts';
 import { translate } from '../src/lib/names.ts';
@@ -7,10 +8,6 @@ import { parseHolidayPage } from './parse.ts';
 import { hasFestivalDays, readCalendar, readImage, schoolHolidays } from './school.ts';
 
 const DATA_DIR = new URL('../data/', import.meta.url);
-
-// The Penang portal returns HTTP 500 to clients without a browser user agent
-const USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 const requested = process.argv.slice(2).map(Number);
 
@@ -140,29 +137,6 @@ async function fetchCalendar(url: string): Promise<string[]> {
 	if (type.includes('pdf')) return readCalendar(file);
 	if (/^image\/(?:png|jpeg)/.test(type)) return [await readImage(file)];
 	throw new Error(`it sent ${type || 'no content type'}, not a calendar`);
-}
-
-// The portal is slow and drops connections now and then, so retry a few times
-async function fetchSource(url: string, attempts = 4): Promise<Response> {
-	for (let attempt = 1; ; attempt++) {
-		try {
-			const response = await fetch(url, {
-				headers: { 'user-agent': USER_AGENT },
-				signal: AbortSignal.timeout(180_000)
-			});
-
-			if (!response.ok) {
-				throw new Error(`${url} responded with HTTP ${response.status}`);
-			}
-
-			return response;
-		} catch (error) {
-			if (attempt >= attempts) throw error;
-
-			console.warn(`Attempt ${attempt} failed (${error}), retrying in ${attempt * 10}s`);
-			await new Promise((resolve) => setTimeout(resolve, attempt * 10_000));
-		}
-	}
 }
 
 async function writeJson(file: string, data: unknown) {

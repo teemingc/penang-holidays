@@ -1,0 +1,71 @@
+{
+	"school": "Tenby International School Penang",
+	"kind": "international",
+	"source": "https://www.tenby.edu.my/penang/calendar",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "National Day Holiday",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "Malaysia Day Holiday",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Mid Term Break",
+					"date": "2026-10-05",
+					"endDate": "2026-10-09"
+				},
+				{
+					"name": "Deepavali Holiday",
+					"date": "2026-11-09",
+					"endDate": "2026-11-10"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-11",
+					"endDate": "2027-01-04"
+				},
+				{
+					"name": "Thaipusam Holiday",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Lunar New Year Holiday",
+					"date": "2027-02-05",
+					"endDate": "2027-02-08"
+				},
+				{
+					"name": "Nuzul Al Quran Holiday",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "Mid Term Break",
+					"date": "2027-03-08",
+					"endDate": "2027-03-12"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2027-04-10",
+					"endDate": "2027-04-18"
+				},
+				{
+					"name": "Mid Term Break",
+					"date": "2027-05-17",
+					"endDate": "2027-05-21"
+				},
+				{
+					"name": "Agong Birthday Holiday/ Awal Muharam Replacement Holiday",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "Penang Heritage Day Holiday",
+					"date": "2027-07-07"
+				}
+			]
+		}
+	]
+}

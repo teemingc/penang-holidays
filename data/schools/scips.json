@@ -1,0 +1,68 @@
+{
+	"school": "St. Christopher's International Primary School",
+	"kind": "international",
+	"source": "https://www.scips.org.my/school-life/academic-year-dates/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Half Term",
+					"date": "2026-10-19",
+					"endDate": "2026-10-23"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-12",
+					"endDate": "2027-01-04"
+				},
+				{
+					"name": "Pause",
+					"date": "2027-02-05"
+				},
+				{
+					"name": "Pause",
+					"date": "2027-03-12"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2027-03-27",
+					"endDate": "2027-04-12"
+				},
+				{
+					"name": "Half Term",
+					"date": "2027-05-17",
+					"endDate": "2027-05-21"
+				}
+			]
+		},
+		{
+			"year": "2027/2028",
+			"holidays": [
+				{
+					"name": "Half Term",
+					"date": "2027-10-25",
+					"endDate": "2027-10-29"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2027-12-16",
+					"endDate": "2028-01-05"
+				},
+				{
+					"name": "Pause",
+					"date": "2028-01-25"
+				},
+				{
+					"name": "Pause",
+					"date": "2028-01-29"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2028-04-01",
+					"endDate": "2028-04-17"
+				}
+			]
+		}
+	]
+}
