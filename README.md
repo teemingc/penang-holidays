@@ -53,6 +53,34 @@ A holiday that runs into the next year is in the file of the year it starts, e.g
 }
 ```
 
+### Private schools
+
+A private school keeps its own calendar, unlike the ministry's and unlike each other's. Each one here has a file in [`data/schools/`](data/schools), e.g. [`data/schools/tenby.json`](data/schools/tenby.json), read from the school's own site every week ([Updating](#updating)). The API only gives them when asked ([Private schools](#private-schools-1)). There are two kinds:
+
+- `international`: the 13 international schools registered with the ministry, whose year starts in August or September, so it's named for two years, `2026/2027`.
+- `independent`: Chinese independent schools, whose year is the calendar's, `2027`, and whose holidays are named in Chinese. Of Penang's five, Jit Sin and Phor Tay publish a calendar that can be read; Chung Ling, Han Chiang and Penang Chinese Girls' don't.
+
+```json
+{
+	"school": "Tenby International School Penang",
+	"kind": "international",
+	"source": "https://www.tenby.edu.my/penang/calendar",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [{ "name": "Mid Term Break", "date": "2026-10-05", "endDate": "2026-10-09" }]
+		}
+	]
+}
+```
+
+A file has what the school publishes, so they differ:
+
+- `holidays` are the breaks the calendar names, the days it marks as school holidays, and the public holidays and festivals it lists: a school keeps its own, which aren't always the state's. One that falls on a weekend or inside a break isn't listed apart. Some calendars list no public holidays. One that gives its terms without naming the break between two of them has that break as `End of Term 1 Break`, from the day after the term's last to the day before the next one's first; where a calendar only says when terms start, as Assumption's does, a break it doesn't name is missing.
+- Names are as the school writes them.
+
+A school's calendar is a page or file of its site, a PDF that page links to, or a public Google Calendar: [`scripts/schools/index.ts`](scripts/schools/index.ts) has where each is. Dalat's site checks that it's a browser asking, so its years are copied from its page by hand, and the scrape says when the year under way is missing.
+
 ## API
 
 A SvelteKit app on Cloudflare Workers serves the same data, bundled from `data/` at build time. Its home page explains the API.
@@ -99,6 +127,35 @@ The response's `Content-Language` header says which it is (`ms`, `en` or `zh-Han
 
 The translations aren't official; see [Credits](#credits). A name without one yet stays in Malay, without `originalName`.
 
+### Private schools
+
+A private school keeps its own calendar, so its dates are never in a response unless `?school=` names it. Its own holidays are then the `school` holidays, in place of the government schools'; `federal` and `state` holidays are as before. The schools and their two kinds are [above](#private-schools).
+
+| Request                                | Response                                              |
+| -------------------------------------- | ----------------------------------------------------- |
+| `GET /2027?school=tenby`               | Holidays in 2027, with Tenby's as the school holidays |
+| `GET /2027/3?school=tenby&type=school` | Tenby's holidays in March 2027                        |
+| `GET /years?school=tenby`              | The years Tenby has a calendar for                    |
+
+A school is named by its file in [`data/schools/`](data/schools): `assumption`, `dalat`, `fairview`, `ideas`, `jitsin`, `pelita`, `phortay`, `powiis`, `scips`, `srikdu`, `stonyhurst`, `straits`, `tenby`, `uplands` or `wesley`. Any other value is a 400, and a year the school has no calendar for is a 404 that lists those it has.
+
+The response says whose holidays they are, and which of the school's years they're from:
+
+```json
+{
+	"holidays": [],
+	"school": {
+		"id": "tenby",
+		"name": "Tenby International School Penang",
+		"kind": "international",
+		"source": "https://www.tenby.edu.my/penang/calendar",
+		"years": ["2026/2027"]
+	}
+}
+```
+
+An international school's year starts in August or September, so a calendar year has the end of one and the start of the next: with only `2026/2027`, 2027 stops in July. A school lists the public holidays it keeps, so one can be there twice, as a `state` holiday and as the school's. Its holidays are named as the school writes them, whatever the language.
+
 The home page is in English at [`/`](https://penang-holidays.teemingc.workers.dev/) and Malay at [`/ms`](https://penang-holidays.teemingc.workers.dev/ms). Its words are in [`messages/`](messages), compiled by [Paraglide](https://inlang.com/m/gerre34r/library-inlang-paraglideJs).
 
 Successful responses are cached for an hour, by browsers and by [Workers Cache](https://developers.cloudflare.com/workers/cache/), which answers repeat requests without running the Worker. Errors aren't cached. A response whose language came from `Accept-Language` is cached once for each value of the header (`Vary: Accept-Language`); `?lang=` is cached once for everyone.
@@ -106,6 +163,8 @@ Successful responses are cached for an hour, by browsers and by [Workers Cache](
 ## Updating
 
 The [Scrape workflow](.github/workflows/scrape.yml) runs every day in December and January, and on demand from the Actions tab. It commits any new or changed JSON files, which redeploys the Worker. When it can't do everything, it still commits what it could, then fails and opens an issue here that says what to fix; the issue closes itself after a run that goes through. The press releases workflow below does the same.
+
+The [Scrape international schools workflow](.github/workflows/scrape-schools.yml) runs every Monday, as a school puts out or changes its calendar at any time of year. It commits what changed in `data/schools/`, and fails and opens an issue in the same way. GitHub turns off the schedules of a public repository that has had no activity for 60 days, so each run also turns this workflow, Scrape and the press releases workflow on again, which starts that count afresh.
 
 To run it locally (Node 24+):
 
