@@ -40,6 +40,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # a partial scrape still writes what it can and the run fails at the end
+      - run: node scripts/_probe.ts
       - run: pnpm scrape:schools || echo SCRAPE_FAILED=true >> "$GITHUB_ENV"
         env:
           PROBLEMS_FILE: ${{ runner.temp }}/problems.md
