@@ -1,0 +1,61 @@
+{
+	"school": "Assumption International Secondary School",
+	"kind": "international",
+	"source": "https://assumption.edu.my/academic-calendar/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "National Day",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "Malaysia Day",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Deepavali (Replacement)",
+					"date": "2026-11-09"
+				},
+				{
+					"name": "Christmas",
+					"date": "2026-12-25"
+				},
+				{
+					"name": "New Year",
+					"date": "2027-01-01"
+				},
+				{
+					"name": "Thaipusam",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Nuzul Al-Quran",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "Hari Raya Aidilfitri",
+					"date": "2027-03-10",
+					"endDate": "2027-03-11"
+				},
+				{
+					"name": "Hari Raya Haji",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "Wesak Day",
+					"date": "2027-05-20"
+				},
+				{
+					"name": "Agong's Birthday",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "Penang World Heritage Day",
+					"date": "2027-07-07"
+				}
+			]
+		}
+	]
+}

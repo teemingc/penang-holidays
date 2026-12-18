@@ -1,0 +1,47 @@
+{
+	"school": "Dalat International School",
+	"kind": "international",
+	"source": "https://www.dalat.org/resources/calendar",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Semester 1 Break",
+					"date": "2026-10-12",
+					"endDate": "2026-10-19"
+				},
+				{
+					"name": "End of Semester 1 Break",
+					"date": "2026-12-18",
+					"endDate": "2027-01-12"
+				},
+				{
+					"name": "Semester 2 Break",
+					"date": "2027-03-22",
+					"endDate": "2027-03-29"
+				}
+			]
+		},
+		{
+			"year": "2027/2028",
+			"holidays": [
+				{
+					"name": "Semester 1 Break",
+					"date": "2027-10-11",
+					"endDate": "2027-10-18"
+				},
+				{
+					"name": "End of Semester 1 Break",
+					"date": "2027-12-17",
+					"endDate": "2028-01-11"
+				},
+				{
+					"name": "Semester 2 Break",
+					"date": "2028-03-20",
+					"endDate": "2028-03-27"
+				}
+			]
+		}
+	]
+}

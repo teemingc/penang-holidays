@@ -1,0 +1,75 @@
+{
+	"school": "Pelita International School",
+	"kind": "international",
+	"source": "https://www.pelitaschool.edu.my/admissions",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Malaysia Day - Public Holiday",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Mid-Term 1 Break",
+					"date": "2026-10-17",
+					"endDate": "2026-10-25"
+				},
+				{
+					"name": "Deepavali Holiday - Public Holiday",
+					"date": "2026-11-09"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-12",
+					"endDate": "2027-01-03"
+				},
+				{
+					"name": "Thaipusam - Public Holiday",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Mid-Term 2 Break",
+					"date": "2027-02-06",
+					"endDate": "2027-02-14"
+				},
+				{
+					"name": "Nuzul Al-Quran - Public Holiday",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "Hari Raya Aidilfitri - Public Holiday",
+					"date": "2027-03-10",
+					"endDate": "2027-03-11"
+				},
+				{
+					"name": "Term 2 Break",
+					"date": "2027-04-03",
+					"endDate": "2027-04-18"
+				},
+				{
+					"name": "Hari Raya Haji - Public Holiday",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "Wesak Day - Public Holiday",
+					"date": "2027-05-20"
+				},
+				{
+					"name": "Mid-Term 3 Break",
+					"date": "2027-05-29",
+					"endDate": "2027-06-07"
+				},
+				{
+					"name": "Georgetown World Heritage Day - Public Holiday",
+					"date": "2027-07-07"
+				},
+				{
+					"name": "End of Term 3 Break",
+					"date": "2027-07-17",
+					"endDate": "2027-08-31"
+				}
+			]
+		}
+	]
+}
