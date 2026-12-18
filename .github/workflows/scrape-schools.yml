@@ -4,9 +4,6 @@ name: Scrape international schools
 
 on:
   workflow_dispatch:
-  # temporary, to try the workflow before it is on main
-  push:
-    branches: [teemingc/penang-international-schools-ab3f55]
   schedule:
     # every monday morning in malaysia
     - cron: '30 1 * * 1'
@@ -40,7 +37,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # a partial scrape still writes what it can and the run fails at the end
-      - run: node scripts/_probe.ts
       - run: pnpm scrape:schools || echo SCRAPE_FAILED=true >> "$GITHUB_ENV"
         env:
           PROBLEMS_FILE: ${{ runner.temp }}/problems.md
