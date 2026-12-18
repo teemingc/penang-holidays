@@ -27,12 +27,11 @@ for (const school of SCHOOLS) {
 		fetched = await fetchCalendar(school);
 	} catch (error) {
 		const message = `${school.name}'s calendar couldn't be fetched (${error instanceof Error ? error.message : error})`;
-		// the site of Dalat only answers a browser so its years are added by hand
-		if (school.id === 'dalat') {
+		if (school.byHand) {
 			console.log(`${message}, as expected`);
 			if (!years.has(`${current}/${current + 1}`)) {
 				report(
-					`Dalat's ${current}/${current + 1} dates aren't in data/schools/dalat.json. Copy them from ${school.page}, which only opens in a browser`
+					`${school.name}'s ${current}/${current + 1} dates aren't in data/schools/${school.id}.json, and ${school.page} refuses the scrape. ${school.byHand}`
 				);
 			}
 		} else report(`${message}. If ${school.page} has moved, update it in scripts/schools/index.ts`);
@@ -80,8 +79,8 @@ type Fetched = (start: number) => Promise<string | Uint8Array>;
  * puts each year in a PDF, the page that links to them
  */
 async function fetchCalendar(school: School): Promise<Fetched> {
-	// the refusal from Dalat is not a dropped connection so a retry only adds a wait
-	const attempts = school.id === 'dalat' ? 1 : 2;
+	// a refusal is not a dropped connection so a retry only adds a wait
+	const attempts = school.byHand ? 1 : 2;
 	const get = async (url: string) => (await fetchSource(url, attempts)).text();
 	if (school.kind === 'feed') {
 		const feeds = await Promise.all([school.feed].flat().map(get));

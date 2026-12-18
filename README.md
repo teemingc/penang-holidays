@@ -79,7 +79,7 @@ A file has what the school publishes, so they differ:
 - `holidays` are the breaks the calendar names, the days it marks as school holidays, and the public holidays and festivals it lists: a school keeps its own, which aren't always the state's. One that falls on a weekend or inside a break isn't listed apart. Some calendars list no public holidays. One that gives its terms without naming the break between two of them has that break as `End of Term 1 Break`, from the day after the term's last to the day before the next one's first; where a calendar only says when terms start, as Assumption's does, a break it doesn't name is missing.
 - Names are as the school writes them.
 
-A school's calendar is a page or file of its site, a PDF that page links to, or a public Google Calendar: [`scripts/schools/index.ts`](scripts/schools/index.ts) has where each is. Dalat's site checks that it's a browser asking, so its years are copied from its page by hand, and the scrape says when the year under way is missing.
+A school's calendar is a page or file of its site, a PDF that page links to, or a public Google Calendar: [`scripts/schools/index.ts`](scripts/schools/index.ts) has where each is. Two sites refuse the scrape on GitHub, so their years are added by hand, and the scrape says when the year under way is missing: Dalat's checks that it's a browser asking, so its dates are copied from its page, and Sri KDU's only answers `pnpm scrape:schools srikdu` run on your own machine.
 
 ## API
 

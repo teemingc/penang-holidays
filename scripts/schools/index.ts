@@ -24,6 +24,11 @@ export type School = Calendar & {
 	page: string;
 	/** An independent school's year is the calendar's, and its calendar marks its holidays as such */
 	type: SchoolKind;
+	/**
+	 * For a site that refuses the scrape on GitHub: how to add its years by hand, which the
+	 * scrape asks for when the year under way is missing
+	 */
+	byHand?: string;
 };
 
 const GOOGLE = 'https://calendar.google.com/calendar/ical';
@@ -47,6 +52,7 @@ export const SCHOOLS: School[] = [
 		page: 'https://www.dalat.org/resources/calendar',
 		type: 'international',
 		kind: 'page',
+		byHand: 'Copy them from its page, which only opens in a browser',
 		parse: dalat
 	},
 	{
@@ -101,6 +107,7 @@ export const SCHOOLS: School[] = [
 		type: 'international',
 		kind: 'pdf',
 		// not the Subang Jaya campus calendar the page also links to
+		byHand: 'Run `pnpm scrape:schools srikdu` on your own machine and commit what it writes',
 		link: /SIPG-Calendar/i,
 		parse: srikdu
 	},
