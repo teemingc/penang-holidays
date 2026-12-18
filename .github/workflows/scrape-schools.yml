@@ -1,0 +1,76 @@
+name: Scrape international schools
+
+# apart from the Scrape workflow as schools change their calendars all year
+
+on:
+  workflow_dispatch:
+  schedule:
+    # every monday morning in malaysia
+    - cron: '30 1 * * 1'
+
+# nothing but for the job that pushes the data
+permissions: {}
+
+# shared with the Scrape workflow so the two never push at once
+concurrency:
+  group: scrape
+
+jobs:
+  scrape-schools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      # to open an issue when the run fails
+      issues: write
+      # to keep the schedules on
+      actions: write
+    steps:
+      # the token is not left in the checkout so install scripts and scraped pages never see it
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # a partial scrape still writes what it can and the run fails at the end
+      - run: pnpm scrape:schools || echo SCRAPE_FAILED=true >> "$GITHUB_ENV"
+        env:
+          PROBLEMS_FILE: ${{ runner.temp }}/problems.md
+      - run: pnpm test
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- data/schools && [ -z "$(git ls-files --others --exclude-standard -- data/schools)" ]; then
+            echo "No changes"
+            exit 0
+          fi
+          # git pushes with the token from here on
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/schools
+          git commit -m "Update school calendars: $(git diff --cached --name-only -- data/schools | xargs -n1 basename | sed 's/.json//' | paste -sd, -)"
+          git push
+      # GitHub turns off schedules after 60 days without activity and turning one on again resets that
+      - name: Keep the schedules on
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for workflow in scrape.yml scrape-schools.yml press-releases.yml; do
+            gh workflow enable "$workflow"
+          done
+      - name: Fail if the scrape couldn't do everything
+        if: env.SCRAPE_FAILED
+        run: exit 1
+      # opens an issue that says what failed
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/report
+        with:
+          title: The international schools scrape failed
+          problems: ${{ runner.temp }}/problems.md
+          failed: ${{ job.status == 'failure' }}
