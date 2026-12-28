@@ -164,7 +164,7 @@ Successful responses are cached for an hour, by browsers and by [Workers Cache](
 
 The [Scrape workflow](.github/workflows/scrape.yml) runs every day in December and January, and on demand from the Actions tab. It commits any new or changed JSON files, which redeploys the Worker. When it can't do everything, it still commits what it could, then fails and opens an issue here that says what to fix; the issue closes itself after a run that goes through. The press releases workflow below does the same.
 
-The [Scrape international schools workflow](.github/workflows/scrape-schools.yml) runs every Monday, as a school puts out or changes its calendar at any time of year. It commits what changed in `data/schools/`, and fails and opens an issue in the same way. GitHub turns off the schedules of a public repository that has had no activity for 60 days, so each run also turns this workflow, Scrape and the press releases workflow on again, which starts that count afresh.
+The [Scrape international schools workflow](.github/workflows/scrape-schools.yml) runs every Monday, as a school puts out or changes its calendar at any time of year. It commits what changed in `data/schools/`, and fails and opens an issue in the same way. GitHub turns off the schedules of a public repository that has had no activity for 60 days, so each run also turns this workflow and Scrape on again, which starts that count afresh.
 
 To run it locally (Node 24+):
 

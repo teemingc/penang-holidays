@@ -61,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for workflow in scrape.yml scrape-schools.yml press-releases.yml; do
+          for workflow in scrape.yml scrape-schools.yml; do
             gh workflow enable "$workflow"
           done
       - name: Fail if the scrape couldn't do everything
