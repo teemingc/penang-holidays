@@ -41,7 +41,9 @@ for (const wantedYear of wanted) {
 		if (school.length === 0) {
 			const message = `${year.year} is not published yet, by the state or the ministry. The state has: ${published.map((y) => y.year).join(', ')}`;
 			if (requested.length) throw new Error(message);
-			console.log(message);
+			if (year.year <= new Date().getFullYear()) {
+				report(`There are no holidays for ${year.year}, and the year has begun. ${message}`);
+			} else console.log(message);
 			continue;
 		}
 		const message = `The state hasn't listed ${year.year}'s public holidays on ${SOURCE_URL} yet`;
@@ -80,26 +82,34 @@ for (const name of untranslated) {
 async function scrapeSchoolHolidays(year: number): Promise<Holiday[]> {
 	// a year gone by is over and done with, so its calendars are only fetched when it's asked for
 	const settled = year < new Date().getFullYear() && !requested.includes(year);
-	const read = settled ? null : await readSchoolCalendars(year);
-	if (read) return read;
+	const file = await readFile(new URL(`${year}.json`, DATA_DIR), 'utf8').catch(() => null);
+	const holidays = file ? (JSON.parse(file) as YearHolidays).holidays : [];
+	const existing = holidays.filter((h) => h.type === 'school');
+	// a press release can add a festival's days before the calendar is in, so those don't count
+	const hasCalendar = existing.some((h) => !h.name.startsWith('Cuti Perayaan'));
 
-	const existing = await readFile(new URL(`${year}.json`, DATA_DIR), 'utf8').catch(() => null);
-	const holidays = existing ? (JSON.parse(existing) as YearHolidays).holidays : [];
-	return holidays.filter((h) => h.type === 'school');
+	return (settled ? null : await readSchoolCalendars(year, hasCalendar)) ?? existing;
 }
 
 /**
  * The school holidays in the ministry's calendars for a year, or null when they can't be had. A
  * calendar the ministry hasn't put out yet isn't there: it redirects to a page of its site. That
  * counts as a problem from December of the year before, when it's usually out: by then it may
- * well be out under another name, as 2027's was.
+ * well be out under another name, as 2027's was. It's only a warning once the year's calendar is
+ * in the data, so that a run fails for holidays that are missing and not for a site that's down
  */
-async function readSchoolCalendars(year: number): Promise<Holiday[] | null> {
+async function readSchoolCalendars(year: number, hasCalendar: boolean): Promise<Holiday[] | null> {
 	const calendars: string[][] = [];
 	for (const url of schoolSourceUrls(year)) {
 		try {
 			calendars.push(await fetchCalendar(url));
 		} catch (error) {
+			if (hasCalendar) {
+				console.log(
+					`::warning::Couldn't check the ministry's ${year} school calendar for changes, so ${year} keeps the school holidays it has (${error})`
+				);
+				return null;
+			}
 			const message = `The ministry's ${year} school calendar isn't at ${url} (${error}). If it's out on ${SCHOOL_SOURCE_URL}, add its address to SESSION_YEARS in src/lib/source.ts`;
 			if (Date.now() >= Date.UTC(year - 1, 11, 1)) report(message);
 			else console.log(message);

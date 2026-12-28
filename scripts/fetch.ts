@@ -1,3 +1,5 @@
+import { logRefusal } from './problems.ts';
+
 // The Penang portal returns HTTP 500 to clients without a browser user agent
 const USER_AGENT =
 	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -12,6 +14,7 @@ export async function fetchSource(url: string, attempts = 4): Promise<Response> 
 			});
 
 			if (!response.ok) {
+				await logRefusal(response);
 				throw new Error(`${url} responded with HTTP ${response.status}`);
 			}
 
