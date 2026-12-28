@@ -1,4 +1,4 @@
-import { report } from './problems.ts';
+import { logRefusal, report } from './problems.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { Holiday, YearHolidays } from '../src/lib/holidays.ts';
 import { translate } from '../src/lib/names.ts';
@@ -152,6 +152,7 @@ async function fetchSource(url: string, attempts = 4): Promise<Response> {
 			});
 
 			if (!response.ok) {
+				await logRefusal(response);
 				throw new Error(`${url} responded with HTTP ${response.status}`);
 			}
 

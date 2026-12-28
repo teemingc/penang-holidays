@@ -1,7 +1,7 @@
 // Looks for a new press release from the ministry that adds days off school, and adds the days
 // it gives for Penang to scripts/press-releases.json and the year's file in data/.
 // Writes what it did to the file named by its argument, for a pull request, when it adds any.
-import './problems.ts';
+import { logRefusal } from './problems.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import type { YearHolidays } from '../src/lib/holidays.ts';
 import {
@@ -17,8 +17,8 @@ import { joinDays, readCalendar } from './school.ts';
 const PRESS_FILE = new URL('press-releases.json', import.meta.url);
 const DATA_DIR = new URL('../data/', import.meta.url);
 
-// A release is looked at for a few days after it's out, so a run that fails doesn't lose it
-const DAYS = 3;
+// A release is looked at for two weeks after it's out, so runs that fail don't lose it
+const DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
 
 const USER_AGENT =
@@ -27,8 +27,13 @@ const USER_AGENT =
 const [summaryFile] = process.argv.slice(2);
 const since = new Date(Date.now() - DAYS * DAY).toISOString().slice(0, 10);
 
+// One whose days are in already, by a run or by hand, isn't read again: if it couldn't be read,
+// it would go on failing the run
+const press = JSON.parse(await readFile(PRESS_FILE, 'utf8')) as { source: string }[];
+const done = new Set(press.map((day) => day.source));
+
 const releases = parseReleaseList(await (await get(PRESS_URL)).text()).filter(
-	(release) => release.date >= since && addsSchoolHolidays(release)
+	(release) => release.date >= since && addsSchoolHolidays(release) && !done.has(release.url)
 );
 
 const summary: string[] = [];
@@ -65,7 +70,8 @@ for (const release of releases) {
 	}
 }
 
-if (releases.length === 0) console.log(`No press releases about school holidays since ${since}`);
+if (releases.length === 0)
+	console.log(`No new press releases about school holidays since ${since}`);
 
 if (summary.length && summaryFile) {
 	const intro = 'Days off school for Penang that the ministry added in a press release:';
@@ -117,7 +123,10 @@ async function get(url: string, redirects = 5): Promise<Response> {
 		return get(onMinistrySite(location, url), redirects - 1);
 	}
 
-	if (!response.ok) throw new Error(`${url} responded with HTTP ${response.status}`);
+	if (!response.ok) {
+		await logRefusal(response);
+		throw new Error(`${url} responded with HTTP ${response.status}`);
+	}
 	return response;
 }
 
