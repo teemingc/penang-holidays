@@ -1,0 +1,139 @@
+{
+	"school": "Prince of Wales Island International School",
+	"kind": "international",
+	"source": "https://www.powiis.edu.my/term-dates/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Merdeka Day Holiday",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "Malaysia Day Holiday",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Half term break",
+					"date": "2026-10-19",
+					"endDate": "2026-10-23"
+				},
+				{
+					"name": "Deepavali Holiday Replacement",
+					"date": "2026-11-09"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-12",
+					"endDate": "2027-01-04"
+				},
+				{
+					"name": "Thaipusam Holiday",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Chinese New Year Holiday / Half term break",
+					"date": "2027-02-06",
+					"endDate": "2027-02-14"
+				},
+				{
+					"name": "Nuzul Al-Quran Holiday",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "Hari Raya Aidilfitri Holiday",
+					"date": "2027-03-10",
+					"endDate": "2027-03-12"
+				},
+				{
+					"name": "Good Friday",
+					"date": "2027-03-26"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2027-04-17",
+					"endDate": "2027-05-02"
+				},
+				{
+					"name": "Hari Raya Haji Holiday",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "Agong's Birthday/Awal Muharram replacement",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "Georgetown World Heritage City Day",
+					"date": "2027-07-07"
+				}
+			]
+		},
+		{
+			"year": "2027/2028",
+			"holidays": [
+				{
+					"name": "Merdeka day Holiday",
+					"date": "2027-08-31"
+				},
+				{
+					"name": "Malaysia Day Holiday",
+					"date": "2027-09-16"
+				},
+				{
+					"name": "Half term break",
+					"date": "2027-10-25",
+					"endDate": "2027-10-29"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2027-12-16",
+					"endDate": "2028-01-05"
+				},
+				{
+					"name": "Half term break",
+					"date": "2028-01-24",
+					"endDate": "2028-01-28"
+				},
+				{
+					"name": "Nuzul Al-Quran Holiday Replacement",
+					"date": "2028-02-14"
+				},
+				{
+					"name": "Thaipusam Holiday Replacement",
+					"date": "2028-02-15"
+				},
+				{
+					"name": "Hari Raya Aidilfitri Holiday",
+					"date": "2028-02-27",
+					"endDate": "2028-02-28"
+				},
+				{
+					"name": "Hari Raya Aidilfitri Holiday Replacement",
+					"date": "2028-02-29"
+				},
+				{
+					"name": "Good Friday",
+					"date": "2028-04-14"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2028-04-19",
+					"endDate": "2028-05-07"
+				},
+				{
+					"name": "Awal Muharram Holiday",
+					"date": "2028-05-25"
+				},
+				{
+					"name": "Agong's Birthday Holiday",
+					"date": "2028-06-05"
+				},
+				{
+					"name": "Georgetown World Heritage City Day Holiday",
+					"date": "2028-07-07"
+				}
+			]
+		}
+	]
+}

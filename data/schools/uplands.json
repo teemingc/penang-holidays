@@ -1,0 +1,72 @@
+{
+	"school": "The International School of Penang (Uplands)",
+	"kind": "international",
+	"source": "https://www.uplands.org/calendar/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "PH: Merdeka Day",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "PH: Malaysia Day",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "School Holidays",
+					"date": "2026-10-19",
+					"endDate": "2026-10-23"
+				},
+				{
+					"name": "PH: Deepavali Day",
+					"date": "2026-11-09"
+				},
+				{
+					"name": "School closed (Teacher's PD Day)",
+					"date": "2026-11-10"
+				},
+				{
+					"name": "School Holidays",
+					"date": "2026-12-14",
+					"endDate": "2027-01-01"
+				},
+				{
+					"name": "School Holidays",
+					"date": "2027-02-05"
+				},
+				{
+					"name": "Replacement PH: Chinese New Year",
+					"date": "2027-02-08"
+				},
+				{
+					"name": "PH: Nurul Al Quran",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "*PH: Hari Raya Aidilfitri",
+					"date": "2027-03-10",
+					"endDate": "2027-03-11"
+				},
+				{
+					"name": "School Holiday",
+					"date": "2027-03-12"
+				},
+				{
+					"name": "School Holidays",
+					"date": "2027-04-05",
+					"endDate": "2027-04-16"
+				},
+				{
+					"name": "*PH: Hari Raya Haji",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "PH: Agong's Birthday",
+					"date": "2027-06-07"
+				}
+			]
+		}
+	]
+}

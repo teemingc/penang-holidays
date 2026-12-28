@@ -10,6 +10,7 @@ import {
 } from '../holidays.js';
 import { LANGUAGES, TAGS, type Language } from '../languages.js';
 import { nameIn, type Chosen } from './language.js';
+import { calendarYears, getSchool, schools, yearsIn, type School } from '../private-schools.js';
 
 const EVERY: HolidayType[] = [...HOLIDAY_TYPES];
 
@@ -26,19 +27,49 @@ export function chooseTypes(url: URL): HolidayType[] | undefined {
 
 /**
  * A year's holidays of the types asked for, after any that started the year before and run into
- * it, as a school holiday over the new year does
+ * it, as a school holiday over the new year does. With a private school, its own holidays are
+ * the school holidays, in place of the government schools'
  */
-function during(year: YearHolidays, types: HolidayType[]): Holiday[] {
+function during(year: YearHolidays, types: HolidayType[], school?: School): Holiday[] {
 	const before = getYear(String(year.year - 1))?.holidays ?? [];
-	const first = `${year.year}-01-01`;
-	return [...before.filter((h) => h.endDate && h.endDate >= first), ...year.holidays].filter((h) =>
-		types.includes(h.type)
-	);
+	const [first, last] = [`${year.year}-01-01`, `${year.year}-12-31`];
+	const holidays = [
+		...before.filter((h) => h.endDate && h.endDate >= first),
+		...year.holidays
+	].filter((h) => types.includes(h.type) && !(school && h.type === 'school'));
+	if (!school || !types.includes('school')) return holidays;
+
+	const own = school.years
+		.flatMap((y) => y.holidays)
+		.filter((h) => h.date <= last && (h.endDate ?? h.date) >= first)
+		.map(({ name, date, endDate }): Holiday => {
+			return { date, ...(endDate && { endDate }), name, type: 'school', tentative: false };
+		});
+	return [...holidays, ...own].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Says whose school holidays a response has, and which of the school's years they're from: a
+ * calendar year has the end of one and the start of the next, which may not be out yet
+ */
+function about(school: School | undefined, year: YearHolidays) {
+	if (!school) return {};
+	const { id, name, kind, source } = school;
+	const years = yearsIn(school, year.year).map((y) => y.year);
+	return { school: { id, name, kind, source, years } };
 }
 
 /** The body of `GET /{year}`; the year's already in the path, so it isn't repeated */
-export function inYear(year: YearHolidays, language: Language = 'en', types = EVERY) {
-	return { holidays: during(year, types).map((h) => nameIn(h, language)) };
+export function inYear(
+	year: YearHolidays,
+	language: Language = 'en',
+	types = EVERY,
+	school?: School
+) {
+	return {
+		holidays: during(year, types, school).map((h) => nameIn(h, language)),
+		...about(school, year)
+	};
 }
 
 /**
@@ -49,14 +80,16 @@ export function inMonth(
 	year: YearHolidays,
 	month: number,
 	language: Language = 'en',
-	types = EVERY
+	types = EVERY,
+	school?: School
 ) {
 	const prefix = `${year.year}-${String(month).padStart(2, '0')}-`;
 	const [first, last] = [`${prefix}01`, `${prefix}31`];
 	return {
-		holidays: during(year, types)
+		holidays: during(year, types, school)
 			.filter((h) => h.date <= last && (h.endDate ?? h.date) >= first)
-			.map((h) => nameIn(h, language))
+			.map((h) => nameIn(h, language)),
+		...about(school, year)
 	};
 }
 
@@ -66,6 +99,30 @@ export function yearNotFound(param: string): Response {
 	}
 
 	return json({ error: `${param} is not available`, years: years.map((y) => y.year) }, 404);
+}
+
+/**
+ * ?school= if given: a private school, whose own holidays then stand in for the government
+ * schools'. Null for a school that isn't here
+ */
+export function chooseSchool(url: URL): School | null | undefined {
+	const id = url.searchParams.get('school');
+	return id === null ? undefined : (getSchool(id) ?? null);
+}
+
+export function schoolNotFound(): Response {
+	return json({ error: `school must be one of ${schools.map((s) => s.id).join(', ')}` }, 400);
+}
+
+/** For a year none of the school's calendars has a day in */
+export function schoolYearNotFound(school: School, year: YearHolidays): Response {
+	return json(
+		{
+			error: `${school.name} has no calendar for ${year.year}`,
+			years: calendarYears(school).filter((y) => getYear(String(y)))
+		},
+		404
+	);
 }
 
 export function languageNotFound(): Response {

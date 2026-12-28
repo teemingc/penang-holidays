@@ -1,0 +1,42 @@
+{
+	"school": "Stonyhurst International School Penang",
+	"kind": "international",
+	"source": "https://www.stonyhurstpenang.edu.my/admissions/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Half Term Break",
+					"date": "2026-10-12",
+					"endDate": "2026-10-16"
+				},
+				{
+					"name": "Winter Holiday",
+					"date": "2026-12-14",
+					"endDate": "2027-01-01"
+				},
+				{
+					"name": "Half Term Break",
+					"date": "2027-02-08",
+					"endDate": "2027-02-12"
+				},
+				{
+					"name": "Spring Holiday",
+					"date": "2027-04-05",
+					"endDate": "2027-04-16"
+				},
+				{
+					"name": "Half Term Break",
+					"date": "2027-05-17",
+					"endDate": "2027-05-21"
+				},
+				{
+					"name": "Summer Holiday",
+					"date": "2027-07-07",
+					"endDate": "2027-08-22"
+				}
+			]
+		}
+	]
+}

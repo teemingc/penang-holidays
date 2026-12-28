@@ -1,0 +1,82 @@
+{
+	"school": "Wesley Methodist School Penang (International)",
+	"kind": "international",
+	"source": "https://penang-international.wms.edu.my/school-calendar/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Prophet Muhammad Birthday",
+					"date": "2026-08-25"
+				},
+				{
+					"name": "PH - Merdeka Day",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "PH - Malaysia Day",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Mid-semester break",
+					"date": "2026-11-05",
+					"endDate": "2026-11-11"
+				},
+				{
+					"name": "Semester Break",
+					"date": "2026-12-19",
+					"endDate": "2027-01-10"
+				},
+				{
+					"name": "PH - Thaipusam",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "CNY Break",
+					"date": "2027-02-05",
+					"endDate": "2027-02-14"
+				},
+				{
+					"name": "PH - Nuzul Al-Quran",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "PH - Hari Raya Aidilfitri",
+					"date": "2027-03-10",
+					"endDate": "2027-03-11"
+				},
+				{
+					"name": "Good Friday",
+					"date": "2027-03-26"
+				},
+				{
+					"name": "Mid Semester Break",
+					"date": "2027-04-24",
+					"endDate": "2027-05-02"
+				},
+				{
+					"name": "PH -Hari Raya Haji",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "PH - Wesak Day",
+					"date": "2027-05-20"
+				},
+				{
+					"name": "PH - DYMM Agung's Birthday",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "PH - Replacement",
+					"date": "2027-06-08"
+				},
+				{
+					"name": "Summer Break",
+					"date": "2027-06-26",
+					"endDate": "2027-08-01"
+				}
+			]
+		}
+	]
+}

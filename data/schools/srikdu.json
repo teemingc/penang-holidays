@@ -1,0 +1,84 @@
+{
+	"school": "Sri KDU International School Penang",
+	"kind": "international",
+	"source": "https://srikdu.edu.my/penang/school-calendars/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Prophet Muhammad's Birthday",
+					"date": "2026-08-25"
+				},
+				{
+					"name": "Merdeka Day",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "Malaysia Day",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "Term 1 half-term break",
+					"date": "2026-10-12",
+					"endDate": "2026-10-16"
+				},
+				{
+					"name": "Deepavali Holiday",
+					"date": "2026-11-06",
+					"endDate": "2026-11-10"
+				},
+				{
+					"name": "Term 1 break",
+					"date": "2026-12-14",
+					"endDate": "2027-01-03"
+				},
+				{
+					"name": "Thaipusam",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Chinese New Year Holiday",
+					"date": "2027-02-05",
+					"endDate": "2027-02-09"
+				},
+				{
+					"name": "Term 2 half-term break",
+					"date": "2027-02-22",
+					"endDate": "2027-02-26"
+				},
+				{
+					"name": "Hari Raya Aidilfitri",
+					"date": "2027-03-10",
+					"endDate": "2027-03-11"
+				},
+				{
+					"name": "Raya Holiday",
+					"date": "2027-03-12"
+				},
+				{
+					"name": "Term 2 break",
+					"date": "2027-04-12",
+					"endDate": "2027-04-16"
+				},
+				{
+					"name": "Hari Raya Haji",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "Wesak Day",
+					"date": "2027-05-20"
+				},
+				{
+					"name": "The Yang di-Pertuan Agong's Birthday & Awal Muharram In Lieu",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "Term 3 break",
+					"date": "2027-07-01",
+					"endDate": "2027-08-16"
+				}
+			]
+		}
+	]
+}

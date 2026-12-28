@@ -1,0 +1,27 @@
+{
+	"school": "Ideas International Secondary School",
+	"kind": "international",
+	"source": "https://ideas.edu.my/",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-05",
+					"endDate": "2027-01-03"
+				},
+				{
+					"name": "End of Term 2 Break",
+					"date": "2027-04-03",
+					"endDate": "2027-04-18"
+				},
+				{
+					"name": "End of Academic Year Break",
+					"date": "2027-07-22",
+					"endDate": "2027-09-06"
+				}
+			]
+		}
+	]
+}

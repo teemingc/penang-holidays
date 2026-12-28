@@ -1,0 +1,78 @@
+{
+	"school": "Straits International School Penang",
+	"kind": "international",
+	"source": "https://www.penangsisgroup.edu.my/calendar",
+	"years": [
+		{
+			"year": "2026/2027",
+			"holidays": [
+				{
+					"name": "Merdeka Day (PH)",
+					"date": "2026-08-31"
+				},
+				{
+					"name": "Malaysia Day (PH)",
+					"date": "2026-09-16"
+				},
+				{
+					"name": "MidTerm Break",
+					"date": "2026-10-10",
+					"endDate": "2026-10-18"
+				},
+				{
+					"name": "Deepavali / Deepavali Replacement (PH)",
+					"date": "2026-11-06",
+					"endDate": "2026-11-09"
+				},
+				{
+					"name": "End of Term 1 Break",
+					"date": "2026-12-11",
+					"endDate": "2027-01-04"
+				},
+				{
+					"name": "Thaipusam (PH)",
+					"date": "2027-01-22"
+				},
+				{
+					"name": "Chinese New Year Holiday",
+					"date": "2027-02-05",
+					"endDate": "2027-02-08"
+				},
+				{
+					"name": "Nuzul Al-Quran (PH)",
+					"date": "2027-02-24"
+				},
+				{
+					"name": "MidTerm Break",
+					"date": "2027-03-06",
+					"endDate": "2027-03-14"
+				},
+				{
+					"name": "End of Term Break (School holiday)",
+					"date": "2027-04-17",
+					"endDate": "2027-04-25"
+				},
+				{
+					"name": "Hari Raya Haji (PH)",
+					"date": "2027-05-17"
+				},
+				{
+					"name": "Wesak day (PH)",
+					"date": "2027-05-20"
+				},
+				{
+					"name": "Agong's Birthday (PH)",
+					"date": "2027-06-07"
+				},
+				{
+					"name": "Awal Muharram Replacement (PH)",
+					"date": "2027-06-08"
+				},
+				{
+					"name": "Georgetown Heritage Day (PH)",
+					"date": "2027-07-07"
+				}
+			]
+		}
+	]
+}
