@@ -6,7 +6,7 @@ import type { Traffic } from './traffic.js';
 
 // What's heard on the bridge, lettered as in a comic: horns, drivers with something to say to
 // whoever cut in, and a crash
-const HORNS = ['HOOONK!', 'BEEEEP!', 'HONK HONK!', 'BLAAARE!'];
+const HORNS = ['HOOONK!', 'BEEEEP!', 'HONK HONK!', 'PON PON!'];
 const CURSES = ['@#$%!', 'WOI!', 'ALAMAK!', 'AIYOH!', '&*@#!!', 'HOI!'];
 const BANG = 'BANG!';
 type Kind = 'horn' | 'curse' | 'bang';
@@ -230,7 +230,7 @@ export function createShouts(
 			if (crash && !crashed) {
 				// On its own
 				clear();
-				shout('bang', crash.car);
+				shout('bang', crash.cars[0]!);
 				flurry = FLURRY_OF;
 				wait = between(FLURRY);
 			}

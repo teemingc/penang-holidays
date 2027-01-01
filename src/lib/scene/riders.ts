@@ -96,26 +96,28 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 		const behind = (room: number, pace: number) =>
 			(limit = Math.min(limit, pace + Math.sqrt(2 * BRAKE * Math.max(0, room - 0.3))));
 
+		const heed = (n: number) => {
+			const off = jam.travelled[n]! - rider.along;
+			if (off < 0 || off > 40) return;
+			// In the way all the time it's slipping across
+			const across = Math.abs(jam.across[n]!);
+			const to = LINES[rider.line]!;
+			const beside = Math.max(
+				0,
+				Math.min(rider.out, to) - across,
+				across - Math.max(rider.out, to)
+			);
+			if (beside < side[n]! + BESIDE_CAR) behind(off - half[n]! - HALF, speed[n]!);
+			else if (beside < 2.5)
+				limit = Math.min(limit, speed[n]! + (rider.stop === null ? rider.nerve : 12));
+		};
 		for (const l of lanes) {
 			const queue = jam.queues[l]!;
 			const first = ahead(queue, rider.along) - 1;
-			for (let q = first; q >= 0 && q > first - 3; q--) {
-				const n = queue[q]!;
-				const off = jam.travelled[n]! - rider.along;
-				if (off > 40) break;
-				// In the way all the time it's slipping across
-				const across = Math.abs(jam.across[n]!);
-				const to = LINES[rider.line]!;
-				const beside = Math.max(
-					0,
-					Math.min(rider.out, to) - across,
-					across - Math.max(rider.out, to)
-				);
-				if (beside < side[n]! + BESIDE_CAR) behind(off - half[n]! - HALF, speed[n]!);
-				else if (beside < 2.5)
-					limit = Math.min(limit, speed[n]! + (rider.stop === null ? rider.nerve : 12));
-			}
+			for (let q = first; q >= 0 && q > first - 3; q--) heed(queue[q]!);
 		}
+		// Only ever on the side the crashes are
+		if (rider.way < 0) jam.aside.forEach(heed);
 		// Making for the shoulder, and stopping there
 		if (rider.stop !== null) {
 			// Slowing, but still moving until it's across

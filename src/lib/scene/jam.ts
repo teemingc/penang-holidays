@@ -113,7 +113,7 @@ const HURRY = 40;
 export function createJam(
 	taken: ReadonlySet<number>,
 	parked: ReadonlySet<number>,
-	/** Stopped where they are, after a crash */
+	/** In a crash, which moves them: see crashes.ts */
 	stopped: ReadonlySet<number> = new Set()
 ) {
 	const drivers = Array.from({ length: CARS }, (_, n) => driver(n));
@@ -144,6 +144,8 @@ export function createJam(
 	const changed = new Float64Array(CARS).fill(-Infinity);
 	const queues = LANES.map((_, l) => Array.from({ length: PER_LANE }, (_, i) => l * PER_LANE + i));
 	const queued = new Uint8Array(CARS).fill(1);
+	// Steered off onto the shoulder after a crash, rather than by the lane they're in
+	const aside = new Set<number>();
 	// The heads of the queues by the far end, no two lanes in line
 	const front = LANES.map((_, l) => (PER_LANE - 1) * CAR_GAP + l * 2.3);
 	// How far each lane has come; how far apart the cars are, further the fewer there are; and
@@ -278,8 +280,9 @@ export function createJam(
 				rejoin(n, shortest(l));
 			}
 		});
+		for (const n of aside) if (!stopped.has(n)) aside.delete(n);
 		for (let n = 0; n < CARS; n++) {
-			if (!queued[n] && !taken.has(n) && !parked.has(n)) {
+			if (!queued[n] && !aside.has(n) && !taken.has(n) && !parked.has(n)) {
 				rejoin(n, shortest(Math.floor(n / PER_LANE)));
 			}
 		}
@@ -303,7 +306,6 @@ export function createJam(
 			let blocked = false;
 			lane.forEach((n, q) => {
 				if (stopped.has(n)) {
-					pace[n] = 0;
 					blocked = true;
 					return;
 				}
@@ -351,7 +353,12 @@ export function createJam(
 		}
 		// Swinging across into the lane they're in
 		for (let n = 0; n < CARS; n++) {
-			const to = LANES[laneOf[n]!]!.z;
+			if (aside.has(n)) continue;
+			let to = LANES[laneOf[n]!]!.z;
+			// Giving anyone on the shoulder beside their lane some room
+			for (const m of aside)
+				if (laneOf[m] === laneOf[n] && Math.abs(travelled[m]! - travelled[n]!) < 16)
+					to = LANES[laneOf[n]!]!.z * 0.92;
 			const was = across[n]!;
 			across[n] = to + (was - to) * Math.exp(-dt * drivers[n]!.swerve);
 			drift[n] = dt > 0 ? (across[n]! - was) / dt : 0;
@@ -368,6 +375,36 @@ export function createJam(
 		/** How fast each car is moving across the deck */
 		drift,
 		update,
+		/** Where a car in a crash has got to, and how fast it's going */
+		carry(n: number, along: number, speed: number) {
+			travelled[n] = along;
+			pace[n] = speed;
+		},
+		/** The cars in a crash that are on the shoulder, or on their way there */
+		aside: aside as ReadonlySet<number>,
+		/** Steers one in a crash `by` further out from the median, over `dt` */
+		steer(n: number, by: number, dt: number) {
+			aside.add(n);
+			across[n]! -= LANES[laneOf[n]!]!.way * by;
+			drift[n] = (-LANES[laneOf[n]!]!.way * by) / dt;
+		},
+		/** Over on the shoulder, it's out of its lane, for everyone behind to pass */
+		leave(n: number) {
+			const lane = queues[laneOf[n]!]!;
+			const q = lane.indexOf(n);
+			lane.splice(q, 1);
+			renumber(lane, q);
+			queued[n] = 0;
+			pace[n] = drift[n] = 0;
+		},
+		/** Back in its lane where it is, still on the shoulder until it's no longer stopped */
+		join(n: number) {
+			const lane = queues[laneOf[n]!]!;
+			const q = lane.filter((m) => travelled[m]! >= travelled[n]!).length;
+			lane.splice(q, 0, n);
+			renumber(lane, q);
+			queued[n] = 1;
+		},
 		/** How busy the bridge is, from 0, empty, to 1, a jam */
 		busy(level: number) {
 			busy = level;

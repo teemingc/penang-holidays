@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBlaze } from './blaze.js';
 import type { Bridge } from './bridge.js';
 import { SHAPES, bikePaint, carPaint, shapeOf } from './fleet.js';
 import { createCrashes } from './crashes.js';
@@ -239,8 +240,8 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		heads.needsUpdate = tails.needsUpdate = true;
 	}
 
-	// A crash: the motorcycle and its rider apart, bits flying off, the car's hazard lights and
-	// the blue light of the patrol
+	// A crash: the motorcycle and its rider apart, bits flying off, the cars' hazard lights, the
+	// blue light of the patrol, and smoke and flames
 	const crashes = createCrashes(jam, riding, stopped, {
 		car: (n) => taken.has(n) || parked.has(n),
 		rider: missing
@@ -257,8 +258,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 	fallen.rotation.order = person.rotation.order = 'YXZ';
 	bits.frustumCulled = false;
 	scene.add(fallen, person, bits);
-	const hazards = bridge.lights(new Array(4 * 3).fill(0), 0xff9a1a, 9);
+	const hazards = bridge.lights(new Array(2 * 4 * 3).fill(0), 0xff9a1a, 9);
 	const beacon = bridge.lights(new Array(3).fill(0), 0x2a6aff, 12);
+	const blaze = createBlaze(scene, bridge.glow);
 	hazards.frustumCulled = beacon.frustumCulled = false;
 
 	// In real seconds, so they don't flicker while the sun's dragged and the traffic's sped up
@@ -268,21 +270,34 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		blink += dt;
 		crashes.update(t);
 		const now = crashes.current();
-		for (const object of [fallen, person, bits, hazards, beacon]) object.visible = !!now;
-		if (!now) return;
-		const { way, since, car } = now;
+		for (const object of [bits, hazards, beacon]) object.visible = !!now;
+		fallen.visible = person.visible = !!now?.spill;
+		if (!now) return blaze.update(dt, null);
+		const { way, since, cars, spill } = now;
 		const at = (along: number, out: number, height: number) => {
 			const x = roadX(way, along);
 			return [x, deckY(x) + 0.1 + height, -way * out] as const;
 		};
-		fallen.material.color.copy(bikeColours[now.rider]!);
-		for (const [mesh, one] of [
-			[fallen, now.bike],
-			[person, now.person]
-		] as const) {
-			mesh.position.set(...at(one.along, one.out, one.height));
-			mesh.rotation.set(one.tip, (way > 0 ? 0 : Math.PI) + one.turn, 0);
+		if (spill) {
+			fallen.material.color.copy(bikeColours[spill.rider]!);
+			for (const [mesh, one] of [
+				[fallen, spill.bike],
+				[person, spill.person]
+			] as const) {
+				mesh.position.set(...at(one.along, one.out, one.height));
+				mesh.rotation.set(one.tip, (way > 0 ? 0 : Math.PI) + one.turn, 0);
+			}
 		}
+		// From the motorcycle, or under the bonnet of whoever ran into the back of someone
+		const from = shapes[cars[0]!]!;
+		const source = spill
+			? at(spill.bike.along, spill.bike.out, 0.6)
+			: at(
+					jam.travelled[cars[0]!]! + from.length / 2 - 0.6,
+					Math.abs(jam.across[cars[0]!]!),
+					from.bonnet ?? from.belt + 0.3
+				);
+		blaze.update(dt, { at: source, smoke: now.smoke, fire: now.fire });
 		for (let i = 0; i < BITS; i++) {
 			// Up, down, and to rest on the road, until they're swept up
 			const flight = Math.min(since, 0.6 + hash(i, 21) * 0.7);
@@ -303,11 +318,16 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		bits.instanceMatrix.needsUpdate = true;
 
 		const ends = hazards.geometry.attributes.position as THREE.BufferAttribute;
-		const lit = stopped.has(car) && blink % 0.8 < 0.45;
-		const half = shapes[car]!.length / 2 + 0.1;
-		for (let i = 0; i < 4; i++) {
+		const lit = stopped.has(cars[0]!) && blink % 0.8 < 0.45;
+		for (let i = 0; i < 8; i++) {
+			const car = cars[i >> 2];
+			if (car === undefined) {
+				ends.setXYZ(i, 0, UNSEEN, 0);
+				continue;
+			}
+			const half = shapes[car]!.length / 2 + 0.1;
 			const [x, y, z] = at(
-				jam.travelled[car]! + (i < 2 ? half : -half),
+				jam.travelled[car]! + (i % 4 < 2 ? half : -half),
 				Math.abs(jam.across[car]!) + (i % 2 ? 0.75 : -0.75),
 				0.9
 			);
@@ -370,8 +390,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		const heard = (x: number) => x > HEARD[0] && x < HEARD[1];
 		const now = crashes.current();
 		if (now) {
-			const queue = jam.queues.find((lane) => lane.includes(now.car)) ?? [];
-			for (const n of queue.slice(queue.indexOf(now.car), queue.indexOf(now.car) + 8)) {
+			const queue = jam.queues.find((lane) => lane.includes(now.cars[0]!)) ?? [];
+			const first = queue.indexOf(now.cars[0]!);
+			for (const n of queue.slice(first, first + 8)) {
 				if (heard(spots[n * 3]!)) cars.add(n);
 			}
 		}
@@ -422,6 +443,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 
 		/** The lights come on as the sky darkens */
 		light(level: number) {
+			blaze.light(level);
 			headlights.material.opacity = level;
 			taillights.material.opacity = level;
 			bikeLights.material.opacity = bikeTails.material.opacity = level;
