@@ -8,7 +8,8 @@ import {
 	LANES,
 	PER_LANE,
 	SPAN,
-	TRAFFIC_REACH,
+	TRAFFIC_EAST,
+	TRAFFIC_WEST,
 	UNSEEN,
 	deckSlope,
 	deckY,
@@ -119,15 +120,17 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		LANES.forEach((lane, l) => {
 			for (let i = 0; i < PER_LANE; i++) {
 				const n = l * PER_LANE + i;
-				const along = wrap(jam.travelled[n]!, SPAN);
-				const x = lane.way > 0 ? along - TRAFFIC_REACH : TRAFFIC_REACH - along;
+				const along = jam.travelled[n]!;
+				const x = lane.way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
 				const z = jam.across[n]!;
 				// Nosing the way it's swerving
 				const yaw = -Math.atan2(jam.drift[n]!, lane.way * Math.max(jam.pace[n]!, 4));
 				const y = deckY(x) + 0.1;
 				const slope = deckSlope(x);
-				const gone = taken.has(n) || parked.has(n);
-				spots.set(parked.has(n) ? [0, UNSEEN, 0] : [x, y, z], n * 3);
+				// Waiting its turn to come onto the bridge, it isn't there yet
+				const off = parked.has(n) || along < 0;
+				const gone = taken.has(n) || off;
+				spots.set(off ? [0, UNSEEN, 0] : [x, y, z], n * 3);
 				dummy.position.set(x, y, z);
 				dummy.rotation.set(0, yaw, lane.way > 0 ? slope : -slope);
 				dummy.scale.setScalar(gone ? 0 : 1);
@@ -176,7 +179,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		const tails = bikeTails.geometry.attributes.position as THREE.BufferAttribute;
 		riders.forEach((rider, i) => {
 			rider.along += distance * (rider.speed / 9);
-			const x = wrap(rider.along * rider.way, SPAN) - TRAFFIC_REACH;
+			const x = wrap(rider.along * rider.way, SPAN) + TRAFFIC_WEST;
 			// Mostly in one gap or the other, crossing over quickly
 			const z = -rider.way * (5.6 + 1.7 * Math.tanh(3 * Math.sin(t * 0.35 + rider.phase)));
 			const y = deckY(x) + 0.1;
@@ -185,7 +188,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			const off = hash(i, 5) >= busy;
 			const gone = taken.has(CARS + i) || off;
 			// Gone off the bridge, the next one along comes in from the end
-			if (taken.has(CARS + i)) rider.away = true;
+			if (gone) rider.away = true;
 			else if (rider.away) {
 				rider.away = false;
 				rider.along = Math.ceil(rider.along / SPAN) * SPAN + 0.01;
@@ -220,9 +223,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		const tails = racerTails.geometry.attributes.position as THREE.BufferAttribute;
 		RACERS.forEach((racer, i) => {
 			const { way, z } = LANES[racer.lane]!;
-			const along = wrap(racer.from + racer.speed * t, SPAN * 1.4);
+			const along = wrap(racer.from + racer.speed * t, SPAN * 2.3);
 			const out = !racing || along > SPAN;
-			const x = way > 0 ? along - TRAFFIC_REACH : TRAFFIC_REACH - along;
+			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
 			const y = deckY(x) + 0.1;
 			const slope = deckSlope(x);
 			dummy.position.set(x, y, z);

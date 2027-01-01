@@ -50,8 +50,8 @@
 
 	let host: HTMLButtonElement;
 	let canvas: HTMLCanvasElement;
-	let ocean: HTMLCanvasElement;
 	let heaven: HTMLCanvasElement;
+	let depths: HTMLCanvasElement;
 	// Throws a car off the bridge, for the keyboard; set up with the scene
 	let throwOne = () => {};
 	// Picks up, drags and lets go of a vehicle, for a pointer; set up with the scene
@@ -205,9 +205,9 @@
 		}
 		// Only the sky and the sea mist out: the bridge already fades into the distance by
 		// the scene's fog, and misting it too hid it on wide screens
-		const mist = createMist(heaven, scene, wide, ocean);
-		const sea = createSea(ocean, broad, bridge.lampHeads);
-		const effects = createEffects(scene, bridge.glow);
+		const sea = createSea(broad, bridge.lampHeads);
+		const mist = createMist(heaven, depths, scene, wide, sea);
+		const effects = createEffects(scene, bridge.glow, camera);
 		const cloth = header?.querySelector<HTMLElement>('.flag');
 		const flag = cloth ? createFlag(cloth, reduced) : null;
 		const smoke = header ? createSmoke(header, host, flag, reduced) : null;
@@ -361,7 +361,7 @@
 			const box = host.getBoundingClientRect();
 			left = box.left;
 			across = document.documentElement.clientWidth;
-			heaven.style.left = `${-left}px`;
+			heaven.style.left = depths.style.left = `${-left}px`;
 			camera.aspect = w / h;
 			// Narrow screens step back, to keep both pylons in view
 			camera.fov = w / h < 1 ? 46 : 30;
@@ -373,20 +373,19 @@
 			broad.copy(camera);
 			broad.setViewOffset(w, h, -left, 0, across, h);
 			sea.resize(across, h, Math.min(2, window.devicePixelRatio), left);
-			// And down to the foot of the page, its horizon's colour running on behind everything
+			// And down to the foot of the page, the water's colour running on behind everything
 			// below the bridge. Measured to the body, which the canvas itself doesn't stretch
 			const under = Math.max(0, document.body.getBoundingClientRect().bottom - box.bottom);
-			deep = h + above + under;
-			wide.copy(camera);
-			wide.setViewOffset(w, h, -left, -above, across, deep);
-			// Kept within what any browser will draw a canvas as tall as
-			const ratio = Math.min(2, window.devicePixelRatio, 8192 / deep);
 			// Where the sea meets the sky: a point on the water far off in the direction the camera
 			// looks, on screen
 			const ahead = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
 			const far = camera.position.clone().addScaledVector(ahead, 15000).setY(0).project(camera);
 			line = ((1 - far.y) / 2) * h;
-			mist.resize(across, deep, above, h, ratio, above + line);
+			const ratio = Math.min(2, window.devicePixelRatio);
+			deep = mist.resize(across, h + above + under, above, h, ratio, above + line);
+			depths.style.top = `${deep - above - 1}px`;
+			wide.copy(camera);
+			wide.setViewOffset(w, h, -left, -above, across, deep);
 			placeSun();
 			smoke?.measure();
 			repaint();
@@ -423,11 +422,10 @@
 		let lit = previous;
 		let clock = 0;
 		let drawn = false;
-		let drift = 0;
 		let looping = true;
 		function paint() {
 			sea.draw(clock, palette.lamps);
-			mist.draw(drift);
+			mist.draw();
 			renderer.render(scene, tall);
 		}
 		function loop(now: number) {
@@ -452,7 +450,6 @@
 			flag?.flutter(dt);
 			bridge.update(clock, palette.lamps, vehicles.sinceGoal(), reducedMotion);
 			if (!reducedMotion) heavens.twinkle();
-			drift = reducedMotion ? 0 : now / 1000;
 			paint();
 			if (!drawn) {
 				drawn = true;
@@ -484,6 +481,7 @@
 			input.dispose();
 			renderer.dispose();
 			mist.dispose();
+			sea.dispose();
 			flag?.dispose();
 			smoke?.dispose();
 		};
@@ -505,7 +503,7 @@
 	onpointercancel={() => handle.up()}
 >
 	<canvas class="heaven" bind:this={heaven}></canvas>
-	<canvas class="ocean" bind:this={ocean}></canvas>
+	<canvas class="heaven" bind:this={depths}></canvas>
 	<canvas class="bridge" bind:this={canvas}></canvas>
 	<span class="label">{m.throw_car()}</span>
 </button>
@@ -650,10 +648,5 @@
 			linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
 			linear-gradient(to top, transparent, #000 12%);
 		mask-composite: intersect;
-	}
-
-	/* Never shown itself: it's drawn into the sky's canvas, into the mist */
-	.scene .ocean {
-		display: none;
 	}
 </style>

@@ -14,13 +14,43 @@ const waves = (x: number, z: number, t: number) =>
 	Math.sin(z * 0.08 - t * 0.8 + x * 0.012) * 0.35 +
 	Math.sin((x + z) * 0.11 + t * 1.7) * 0.15;
 
+// A colour as it's written, from 0 to 1, for a canvas that isn't tone mapped
+const rgb = (colour: string) => {
+	const { r, g, b } = new THREE.Color(colour).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+	return new THREE.Vector3(r, g, b);
+};
+
 /**
  * The sea, set in type: a grid of characters, each picked by the height of the waves at the
  * spot in the strait it covers, so it lies in the same perspective as the bridge and fades into
  * the page's sky towards the horizon. By night the lamps are mirrored in it as warm streaks
  */
-export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHeads: number[]) {
-	const sea = ocean.getContext('2d')!;
+export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) {
+	// The characters, side by side, drawn once at the screen's resolution
+	const type = document.createElement('canvas');
+	const glyphs = new THREE.CanvasTexture(type);
+	glyphs.flipY = false;
+	glyphs.generateMipmaps = false;
+	glyphs.minFilter = THREE.LinearFilter;
+	// For each cell, its character, how strong it is, and whether a lamp is mirrored in it
+	let written = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+	// The ripples and twinkles, in coarse pixels, as red, green, blue and alpha
+	let marks = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+	let marked = false;
+	/** What src/lib/scene/mist.ts draws the sea with */
+	const uniforms = {
+		cells: { value: written },
+		glyphs: { value: glyphs },
+		marks: { value: marks },
+		size: { value: new THREE.Vector2(1, 1) },
+		cell: { value: new THREE.Vector2(CELL_W, CELL_H) },
+		grid: { value: new THREE.Vector2(1, 1) },
+		ramp: { value: RAMP.length },
+		dots: { value: new THREE.Vector2(1, 1) },
+		speck: { value: 1 },
+		ink: { value: new THREE.Vector3(1, 1, 1) },
+		lamplight: { value: rgb('#ffd08a') }
+	};
 	const ray = new THREE.Raycaster();
 	const surface = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 	const hit = new THREE.Vector3();
@@ -122,15 +152,40 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 		}
 	}
 
+	// One of the marks' pixels, in `colour` laid over whatever's there already
+	function dot(gx: number, gy: number, colour: THREE.Vector3, alpha: number) {
+		const { width: across, height: down } = marks.image;
+		if (gx < 0 || gy < 0 || gx >= across || gy >= down) return;
+		const data = marks.image.data as Uint8Array;
+		const i = (gy * across + gx) * 4;
+		const under = (data[i + 3]! / 255) * (1 - alpha);
+		const total = alpha + under;
+		data[i] = (colour.x * 255 * alpha + data[i]! * under) / total;
+		data[i + 1] = (colour.y * 255 * alpha + data[i + 1]! * under) / total;
+		data[i + 2] = (colour.z * 255 * alpha + data[i + 2]! * under) / total;
+		data[i + 3] = total * 255;
+	}
+
 	// One ring of pixels on the water, radius r about (x, z), in `colour`, as strong as
 	// `alpha` where the type around it is at its strongest and fainter where it fades, with
 	// fewer of its pixels left the less of it there is
 	const drawn = new Set<number>();
-	function ring(x: number, z: number, r: number, left: number, colour: string, alpha: number) {
-		sea.fillStyle = colour;
+	function ring(
+		x: number,
+		z: number,
+		r: number,
+		left: number,
+		colour: THREE.Vector3,
+		alpha: number
+	) {
 		drawn.clear();
-		for (let a = 0; a < 480; a++) {
-			const angle = (a / 480) * Math.PI * 2;
+		// Points enough to leave no gaps for its size on screen, and no more: with a whole
+		// swipe of cars in the water there are hundreds of rings
+		const zoom = camera.projectionMatrix.elements[5]!;
+		const scale = (height * zoom) / 2 / camera.position.distanceTo(hit.set(x, 0, z));
+		const points = Math.min(480, Math.ceil((Math.PI * 2.6 * r * scale) / pixel));
+		for (let a = 0; a < points; a++) {
+			const angle = (a / points) * Math.PI * 2;
 			projected.set(x + Math.cos(angle) * r, 0, z + Math.sin(angle) * r).project(camera);
 			const gx = Math.floor((((projected.x + 1) / 2) * width) / pixel);
 			const gy = Math.floor((((1 - projected.y) / 2) * height) / pixel);
@@ -139,12 +194,31 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 			drawn.add(key);
 			const cell =
 				Math.floor((gy * pixel) / CELL_H) * cells.cols + Math.floor((gx * pixel) / CELL_W);
-			sea.globalAlpha = (Math.max(1, cells.level[cell] ?? 1) / LEVELS) * alpha;
-			sea.fillRect(gx * pixel, gy * pixel, pixel, pixel);
+			dot(gx, gy, colour, (Math.max(1, cells.level[cell] ?? 1) / LEVELS) * alpha);
+		}
+	}
+
+	// A small four-pointed star, turning, that glints and is gone: a far-off thing, never
+	// brighter than the stars around it would allow
+	const white = new THREE.Vector3(1, 1, 1);
+	function star(x: number, y: number, age: number) {
+		const glint = Math.sin((age / 0.8) * Math.PI);
+		const size = (10 * glint) / pixel;
+		const [cos, sin] = [Math.cos(age * 2), Math.sin(age * 2)];
+		const reach = Math.ceil(size);
+		for (let dy = -reach; dy <= reach; dy++) {
+			for (let dx = -reach; dx <= reach; dx++) {
+				const u = Math.abs(dx * cos + dy * sin);
+				const v = Math.abs(dy * cos - dx * sin);
+				if (Math.sqrt(u) + Math.sqrt(v) > Math.sqrt(size)) continue;
+				dot(Math.floor(x / pixel) + dx, Math.floor(y / pixel) + dy, white, 0.8 * glint);
+			}
 		}
 	}
 
 	return {
+		uniforms,
+
 		/**
 		 * Sized to w by h CSS pixels, once the camera has been, reaching `out` of them past the
 		 * scene's left
@@ -153,17 +227,34 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 			width = w;
 			left = out;
 			height = h;
-			ocean.width = w * ratio;
-			ocean.height = h * ratio;
-			ocean.style.width = `${w}px`;
-			ocean.style.height = `${h}px`;
-			sea.setTransform(ratio, 0, 0, ratio, 0, 0);
 			pixel = Math.max(1, Math.round(1.5 * ratio)) / ratio;
+			type.width = Math.ceil(CELL_W * RAMP.length * ratio);
+			type.height = Math.ceil(CELL_H * ratio);
+			const ink = type.getContext('2d')!;
+			ink.scale(type.width / (CELL_W * RAMP.length), type.height / CELL_H);
 			// Plex Mono is 0.6em wide, so each character fills one cell
-			sea.font = `${CELL_W / 0.6}px 'IBM Plex Mono', ui-monospace, monospace`;
-			sea.textBaseline = 'middle';
+			ink.font = `${CELL_W / 0.6}px 'IBM Plex Mono', ui-monospace, monospace`;
+			ink.textBaseline = 'middle';
+			ink.fillStyle = '#fff';
+			ink.fillText(RAMP, 0, CELL_H / 2);
+			// Set aside afresh, at their new sizes
+			glyphs.dispose();
+			glyphs.needsUpdate = true;
+			const sheet = (old: THREE.DataTexture, across: number, down: number) => {
+				old.dispose();
+				const texture = new THREE.DataTexture(new Uint8Array(across * down * 4), across, down);
+				texture.needsUpdate = true;
+				return texture;
+			};
 			measure();
 			reflect();
+			uniforms.cells.value = written = sheet(written, cells.cols, cells.rows);
+			uniforms.grid.value.set(cells.cols, cells.rows);
+			const dots = [Math.ceil(w / pixel), Math.ceil(h / pixel)] as const;
+			uniforms.marks.value = marks = sheet(marks, ...dots);
+			uniforms.dots.value.set(...dots);
+			uniforms.speck.value = pixel;
+			uniforms.size.value.set(w, h);
 		},
 
 		/**
@@ -172,6 +263,7 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 		 */
 		light(towards: THREE.Vector3, strength: number, colour: string) {
 			ink = colour || ink;
+			uniforms.ink.value.copy(rgb(ink));
 			darkInk = new THREE.Color(ink).getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
 			sunward.copy(towards);
 			shade = strength;
@@ -192,71 +284,52 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 		draw(t: number, lamps: number) {
 			const seconds = performance.now() / 1000;
 			while (splashes[0] && seconds - splashes[0].at > RIPPLE_LIFE + 1) splashes.shift();
-			sea.clearRect(0, 0, width, height);
-			const { cols, rows } = cells;
 			const lit = lamps > 0.3;
-			for (let row = 0; row < rows; row++) {
-				const y = (row + 0.5) * CELL_H;
-				const lines = Array.from({ length: LEVELS + 1 }, () => new Array<string>(cols).fill(' '));
-				for (let col = 0; col < cols; col++) {
-					const c = row * cols + col;
-					const level = cells.level[c]!;
-					if (level < 0) continue;
-					const v = (waves(cells.x[c]!, cells.z[c]!, t) + 1) / 2;
-					const char = RAMP[Math.min(RAMP.length - 1, Math.floor(v * RAMP.length))]!;
-					if (lit && glints.has(row * cols + col)) {
-						lines[LEVELS]![col] = char === ' ' ? '-' : char;
-						continue;
+			const data = written.image.data as Uint8Array;
+			for (let c = 0; c < cells.level.length; c++) {
+				const level = cells.level[c]!;
+				const i = c * 4;
+				data[i] = data[i + 1] = data[i + 2] = 0;
+				const mirrored = lit && glints.has(c);
+				if (level < 0 || (!level && !mirrored)) continue;
+				if (!mirrored && cells.shade[c]) {
+					// In the bridge's shadow the sea reads darker: solid type on a light sea,
+					// none at all on a dark one
+					if (darkInk) {
+						data[i] = RAMP.length - 1;
+						data[i + 1] = 0.85 * 255;
 					}
-					if (!level) continue;
-					if (cells.shade[c]) {
-						// In the bridge's shadow the sea reads darker: solid type on a light sea,
-						// none at all on a dark one
-						if (darkInk) lines[LEVELS - 1]![col] = '=';
-						continue;
-					}
-					lines[level - 1]![col] = char;
-				}
-				lines.forEach((line, level) => {
-					sea.globalAlpha = level === LEVELS ? lamps : ((level + 1) / LEVELS) * 0.85;
-					sea.fillStyle = level === LEVELS ? '#ffd08a' : ink;
-					sea.fillText(line.join(''), 0, y);
-				});
-			}
-
-			// A small four-pointed star that glints and is gone: a far-off thing, never brighter
-			// than the stars around it would allow
-			for (const twinkle of [...twinkles]) {
-				const age = seconds - twinkle.at;
-				if (age > 0.8) {
-					twinkles.splice(twinkles.indexOf(twinkle), 1);
 					continue;
 				}
-				const glint = Math.sin((age / 0.8) * Math.PI);
-				const size = 10 * glint;
-				sea.save();
-				sea.translate(twinkle.x, twinkle.y);
-				sea.rotate(age * 2);
-				sea.globalAlpha = 0.8 * glint;
-				sea.shadowColor = '#fff6c8';
-				sea.shadowBlur = size * 0.6;
-				sea.fillStyle = '#ffffff';
-				sea.beginPath();
-				for (let i = 0; i < 8; i++) {
-					const r = i % 2 ? size * 0.16 : i % 4 ? size * 0.7 : size;
-					const a = (i / 8) * Math.PI * 2;
-					sea.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+				const v = (waves(cells.x[c]!, cells.z[c]!, t) + 1) / 2;
+				const char = Math.min(RAMP.length - 1, Math.floor(v * RAMP.length));
+				if (mirrored) {
+					data[i] = char || RAMP.indexOf('-');
+					data[i + 1] = lamps * 255;
+					data[i + 2] = 255;
+				} else {
+					data[i] = char;
+					data[i + 1] = (level / LEVELS) * 0.85 * 255;
 				}
-				sea.fill();
-				sea.restore();
 			}
+			written.needsUpdate = true;
+
+			while (twinkles[0] && seconds - twinkles[0].at > 0.8) twinkles.shift();
+			// Nothing on the water, and nothing left from the last frame to wipe away
+			const marking = splashes.length > 0 || twinkles.length > 0;
+			if (!marking && !marked) return;
+			marked = marking;
+			(marks.image.data as Uint8Array).fill(0);
+			marks.needsUpdate = true;
+			for (const twinkle of twinkles) star(twinkle.x, twinkle.y, seconds - twinkle.at);
 
 			// Rings spreading out across the water from anything that's gone in, a few to each,
 			// set in coarse pixels like the type is set in cells, and fading by dropping pixels
 			// in a dither rather than by turning translucent. Like a real ripple each is seen by
 			// the light it catches: a pale line along its crest, lamplight by night, and on a
 			// light sea a fainter dark one in the trough just inside
-			const crest = lit ? '#ffd08a' : '#ffffff';
+			const crest = lit ? uniforms.lamplight.value : white;
+			const trough = uniforms.ink.value;
 			for (const splash of splashes) {
 				for (let k = 0; k < 3; k++) {
 					const age = seconds - splash.at - k * 0.35;
@@ -264,9 +337,15 @@ export function createSea(ocean: HTMLCanvasElement, camera: THREE.Camera, lampHe
 					const left = 1 - age / RIPPLE_LIFE;
 					const r = 2.5 + age * 9;
 					ring(splash.x, splash.z, r, left, crest, 0.55);
-					if (darkInk && r > 3) ring(splash.x, splash.z, r - 1.6, left, ink, 0.18);
+					if (darkInk && r > 3) ring(splash.x, splash.z, r - 1.6, left, trough, 0.18);
 				}
 			}
+		},
+
+		dispose() {
+			glyphs.dispose();
+			written.dispose();
+			marks.dispose();
 		}
 	};
 }

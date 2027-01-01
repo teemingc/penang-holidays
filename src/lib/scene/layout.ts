@@ -35,13 +35,17 @@ export const LANES = [
 ];
 // Bumper to bumper, as it always is
 export const CAR_GAP = 7;
-export const TRAFFIC_REACH = 1500;
+// The stretch of the bridge with traffic on it. Both ends are out of view whatever the shape of
+// the scene, so nothing is ever seen joining or leaving: the west end is behind the camera, and
+// the east end is off to the right of the widest the page gets
+export const TRAFFIC_WEST = -340;
+export const TRAFFIC_EAST = 1500;
 /** Once along the traffic's stretch of the bridge, after which it comes round again */
-export const SPAN = TRAFFIC_REACH * 2;
+export const SPAN = TRAFFIC_EAST - TRAFFIC_WEST;
 export const PER_LANE = Math.floor(SPAN / CAR_GAP);
 export const CARS = PER_LANE * LANES.length;
 // Motorcycles, as many as there are in Penang
-export const BIKES = 90;
+export const BIKES = 55;
 
 /** v brought into [0, span), however far below or above it is */
 export const wrap = (v: number, span: number) => ((v % span) + span) % span;

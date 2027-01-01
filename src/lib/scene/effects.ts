@@ -1,12 +1,12 @@
 import * as THREE from 'three';
+import { anyBurst, bungaRaya, jalurGemilang, type Burst, type Star } from './fireworks.js';
 
 // Spent drops and sparks are parked behind the camera, where nothing is drawn
 const PARKED = [0, 0, 100_000];
 const DROPS = 600;
-const SPARKS = 3000;
-const FIREWORK = [0xffd400, 0xffffff, 0x36c5ff, 0xff4d4d, 0xffb020];
-
-const seconds = () => performance.now() / 1000;
+const SPARKS = 6000;
+// How quickly the air slows a spark down
+const DRAG = 1.8;
 
 interface Shell {
 	at: number;
@@ -15,12 +15,11 @@ interface Shell {
 	z: number;
 	rise: number;
 	drift: number;
-	tint: number;
-	launched: boolean;
+	burst: Burst;
 }
 
 /** The splashes where things go into the sea, and fireworks for a field goal */
-export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
+export function createEffects(scene: THREE.Scene, glow: THREE.Texture, camera: THREE.Camera) {
 	// The splash: droplets thrown up and out, falling back to the water
 	const dropPositions = new Float32Array(DROPS * 3);
 	for (let i = 0; i < DROPS; i++) dropPositions.set(PARKED, i * 3);
@@ -86,6 +85,15 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 	scene.add(sparks);
 	let nextSpark = 0;
 	const shells: Shell[] = [];
+	// Bursts set off by other bursts, and when
+	const fuses: { at: number; from: THREE.Vector3; stars: Star[] }[] = [];
+	// Seconds of fireworks so far, which stop while the scene isn't being drawn
+	let clock = 0;
+	// Fireworks face the viewer, so a flower or a flag can be made out
+	camera.updateMatrixWorld();
+	const facing = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+	camera.matrixWorld.extractBasis(...facing);
+	let flagNext = Math.random() < 0.5;
 
 	function spark(x: number, y: number, z: number, v: number[], tint: THREE.Color, life: number) {
 		const n = nextSpark++ % SPARKS;
@@ -98,37 +106,45 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 	// Each shell climbs on a trail of sparks, slowing, and bursts near the top of its climb
 	const trail = new THREE.Color(0xffd9a0);
 	function shellsUp(dt: number) {
-		const now = seconds();
+		clock += dt;
 		for (const shell of [...shells]) {
-			if (now < shell.at) continue;
-			shell.launched = true;
+			if (clock < shell.at) continue;
 			shell.y += shell.rise * dt;
 			shell.x += shell.drift * dt;
 			shell.rise -= 30 * dt;
 			spark(shell.x, shell.y, shell.z, [0, -2, 0], trail, 0.35);
-			if (shell.rise < 8) {
-				burst(shell.x, shell.y, shell.z, shell.tint);
-				shells.splice(shells.indexOf(shell), 1);
+			if (shell.rise >= 8) continue;
+			shells.splice(shells.indexOf(shell), 1);
+			const at = new THREE.Vector3(shell.x, shell.y, shell.z);
+			burst(at, shell.burst.stars);
+			for (const { after, x, y, stars } of shell.burst.next ?? []) {
+				// Where the star that sets it off has got to by then
+				const far = 1 - Math.exp(-DRAG * after);
+				const from = at
+					.clone()
+					.addScaledVector(facing[0], x * far)
+					.addScaledVector(facing[1], y * far);
+				fuses.push({ at: clock + after, from, stars });
 			}
+		}
+		for (const fuse of [...fuses]) {
+			if (clock < fuse.at) continue;
+			fuses.splice(fuses.indexOf(fuse), 1);
+			burst(fuse.from, fuse.stars);
 		}
 	}
 
-	function burst(x: number, y: number, z: number, colour: number) {
-		const tint = new THREE.Color(colour);
-		for (let i = 0; i < 140; i++) {
-			// Evenly about a sphere, opening wide
-			const u = Math.random() * 2 - 1;
-			const a = Math.random() * Math.PI * 2;
-			const speed = 46 + Math.random() * 12;
-			const r = Math.sqrt(1 - u * u);
-			spark(
-				x,
-				y,
-				z,
-				[Math.cos(a) * r * speed, u * speed * 0.8 + 4, Math.sin(a) * r * speed],
-				tint,
-				1.6 + Math.random() * 0.7
-			);
+	const tint = new THREE.Color();
+	const thrown = new THREE.Vector3();
+	function burst(at: THREE.Vector3, stars: Star[]) {
+		for (const star of stars) {
+			// As fast as will have it slow to a stop where it belongs
+			thrown
+				.set(0, 0, 0)
+				.addScaledVector(facing[0], star.x * DRAG)
+				.addScaledVector(facing[1], star.y * DRAG)
+				.addScaledVector(facing[2], star.z * DRAG);
+			spark(at.x, at.y, at.z, thrown.toArray(), tint.set(star.tint), star.life);
 		}
 	}
 
@@ -136,11 +152,11 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 	function fireworks(dt: number) {
 		shellsUp(dt);
 		let burning = false;
+		const drag = Math.exp(-dt * DRAG);
 		for (let n = 0; n < SPARKS; n++) {
 			const i = n * 3;
 			if (sparkLife[n]! <= 0) continue;
 			sparkLife[n]! -= dt;
-			const drag = Math.exp(-dt * 1.8);
 			sparkVelocities[i]! *= drag;
 			sparkVelocities[i + 1]! = sparkVelocities[i + 1]! * drag - 9 * dt;
 			sparkVelocities[i + 2]! *= drag;
@@ -148,7 +164,10 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 			sparkPositions[i + 1]! += sparkVelocities[i + 1]! * dt;
 			sparkPositions[i + 2]! += sparkVelocities[i + 2]! * dt;
 			const glowing = Math.max(0, Math.min(1, sparkLife[n]!));
-			sparkColors.set([sparkTints[i]!, sparkTints[i + 1]!, sparkTints[i + 2]!, glowing], n * 4);
+			sparkColors[n * 4] = sparkTints[i]!;
+			sparkColors[n * 4 + 1] = sparkTints[i + 1]!;
+			sparkColors[n * 4 + 2] = sparkTints[i + 2]!;
+			sparkColors[n * 4 + 3] = glowing;
 			if (sparkLife[n]! <= 0) sparkPositions.set(PARKED, i);
 			burning = true;
 		}
@@ -178,20 +197,33 @@ export function createEffects(scene: THREE.Scene, glow: THREE.Texture) {
 			}
 		},
 
-		/** Shells going up from the water all around the pylon at x, a few at a time */
+		/**
+		 * Shells going up from the water all around the pylon at x, a few at a time, and to
+		 * finish, above the rest, a bunga raya or the Malaysian flag, turn about
+		 */
 		celebrate(x: number) {
-			for (let k = 0; k < 12; k++) {
+			for (let k = 0; k < 11; k++) {
 				shells.push({
-					at: seconds() + k * 0.22 + Math.random() * 0.15,
+					at: clock + k * 0.22 + Math.random() * 0.15,
 					x: x + (Math.random() - 0.5) * 340,
 					y: 0,
 					z: -60 + Math.random() * 90,
 					rise: 62 + Math.random() * 26,
 					drift: (Math.random() - 0.5) * 8,
-					tint: FIREWORK[Math.floor(Math.random() * FIREWORK.length)]!,
-					launched: false
+					burst: anyBurst()
 				});
 			}
+			shells.push({
+				at: clock + 3.6,
+				x,
+				y: 0,
+				// In front of the pylon, and clear of its cables
+				z: 40,
+				rise: 84,
+				drift: 0,
+				burst: flagNext ? jalurGemilang() : bungaRaya()
+			});
+			flagNext = !flagNext;
 		},
 
 		update(dt: number) {

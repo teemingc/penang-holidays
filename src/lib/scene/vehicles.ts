@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import type { Palette } from '../sky.js';
 import type { Bridge } from './bridge.js';
 import type { Effects } from './effects.js';
-import { DECK_HALF, LEG_Z, PYLON_HEIGHT, PYLONS, SPIRE, deckY, overDeck } from './layout.js';
+import {
+	DECK_HALF,
+	LEG_Z,
+	PYLON_HEIGHT,
+	PYLONS,
+	SPIRE,
+	UNSEEN,
+	deckY,
+	overDeck
+} from './layout.js';
 import type { Sea } from './sea.js';
 import type { Smoke } from './smoke.js';
 import type { Traffic } from './traffic.js';
@@ -72,7 +81,8 @@ export function createVehicles({
 	// The last field goal, in seconds
 	let cheering = -Infinity;
 
-	function lift(id: number) {
+	// Its model, its paint and its lights
+	function model(id: number) {
 		const tint = new THREE.Color();
 		const { car, geometry, way } = traffic.look(id, tint);
 		const lamps = palette().lamps;
@@ -116,9 +126,20 @@ export function createVehicles({
 			);
 			mesh.add(lamp);
 		}
-		mesh.position.fromArray(traffic.spots, id * 3);
 		mesh.rotation.y = way > 0 ? 0 : Math.PI;
 		scene.add(mesh);
+		return { car, mesh };
+	}
+
+	// One that's always there, out of sight. three.js throws a shader away with the last thing
+	// drawn by it, and building it again for the next car picked up would hold up the frame
+	const spare = model(0).mesh;
+	spare.position.y = UNSEEN;
+	spare.traverse((object) => (object.frustumCulled = false));
+
+	function lift(id: number) {
+		const { car, mesh } = model(id);
+		mesh.position.fromArray(traffic.spots, id * 3);
 		traffic.taken.add(id);
 		const vehicle: Loose = {
 			id,

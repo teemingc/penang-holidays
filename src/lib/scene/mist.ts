@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { hash } from './layout.js';
+import type { Sea } from './sea.js';
 
 // The layer the sky's own things are on, the sun, moon, stars and hills: drawn into the mist,
 // apart from the bridge
@@ -120,122 +122,56 @@ const SKY = /* glsl */ `
 `;
 
 /**
- * Mist: how much of what's drawn is left at each point, multiplied into it. All of it, but
- * for an eased stretch across the foot, where it thins to nothing, its edge rising and
- * falling in broad, slow swells. However they push it, it's nothing at the foot itself
+ * The sea set in type, and the marks on it, thinning out raggedly across the lower part of it,
+ * as the sky's colour runs on below it down the page. Each character is looked up by the cell
+ * it's in, so only which character goes where is sent to the GPU each frame, not a picture of
+ * them all
  */
-const MIST = /* glsl */ `
-	uniform float time;
-	uniform float aspect;
-	// The canvas's height, in CSS pixels
-	uniform float height;
+const SEA = /* glsl */ `
+	uniform sampler2D cells;
+	uniform sampler2D glyphs;
+	uniform sampler2D marks;
+	// The sea and a character of it, in CSS pixels, and how many characters fit across and down
+	uniform vec2 size;
+	uniform vec2 cell;
+	uniform vec2 grid;
+	// How many characters there are to pick from
+	uniform float ramp;
+	// The pixels of the marks, across and down, and how many CSS pixels wide each is
+	uniform vec2 dots;
+	uniform float speck;
+	uniform vec3 ink;
+	uniform vec3 lamplight;
 	varying vec2 vUv;
 	${NOISE}
 	void main() {
-		// In screens of 800 CSS pixels, so the mist's swells are as big on a canvas that runs
-		// on down a long page as on one a screen high
-		vec2 p = (vUv - 0.5) * vec2(aspect, 1.0) * height / 800.0;
-		float t = time;
-		// Only the foot of the page fades into the page's own colour, where a browser takes the
-		// colour of its bars and its overscroll from it. Not the top, where the sky starts in
-		// the page's colour, nor the sides, as the sky's colour only changes from top to foot
-		float band = 160.0;
-		// Its edge rises and falls in broad, slow swells, so it never runs straight across, and
-		// never smoky. They only ever pull the mist up from the foot, never down past it
-		float swells = noise(vec2(p.x * 0.9, 0.0) + vec2(3.1, t * 0.03));
-		float e = vUv.y * height - band * 0.6 * smoothstep(0.15, 0.85, swells);
-		float f = clamp(e / band, 0.0, 1.0);
-		float mist = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-		gl_FragColor = vec4(mist);
-	}
-`;
-
-// The mist, drawn small, as it's soft, and stretched over the canvas
-const APPLY = /* glsl */ `
-	uniform sampler2D mist;
-	varying vec2 vUv;
-	void main() {
-		gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(mist, vUv).r);
-	}
-`;
-
-// The sea's 2D canvas, thinning out raggedly across the lower part of it, as the sky's
-// colour runs on below it down the page
-const PICTURE = /* glsl */ `
-	uniform sampler2D picture;
-	varying vec2 vUv;
-	${NOISE}
-	void main() {
-		vec4 colour = texture2D(picture, vUv);
+		vec2 at = vec2(vUv.x, 1.0 - vUv.y) * size;
+		// Which character, how strong, and whether it's lit by a lamp
+		vec4 here = texture2D(cells, (floor(at / cell) + 0.5) / grid);
+		vec2 within = fract(at / cell);
+		float glyph = floor(here.r * 255.0 + 0.5);
+		float type = texture2D(glyphs, vec2((glyph + within.x) / ramp, within.y)).a * here.g;
+		vec4 mark = texture2D(marks, (floor(at / speck) + 0.5) / dots);
+		float alpha = mark.a + type * (1.0 - mark.a);
+		if (alpha < 0.002) discard;
+		vec3 colour = mix(ink, lamplight, here.b);
+		colour = (mark.rgb * mark.a + colour * type * (1.0 - mark.a)) / alpha;
 		float ragged = (fbm(vec2(vUv.x * 9.0, vUv.y * 3.0)) - 0.5) * 0.25;
-		colour.a *= smoothstep(0.0, 0.45, vUv.y + ragged);
-		gl_FragColor = colour;
+		gl_FragColor = vec4(colour, alpha * smoothstep(0.0, 0.45, vUv.y + ragged));
 	}
 `;
 
-/**
- * The mist, laid over whatever `renderer` has drawn so it thins out into nothing. Worked out
- * from the same time and the same shape of canvas, it's the same mist on any canvas
- */
-export function createMask(renderer: THREE.WebGLRenderer) {
-	const mist = new THREE.ShaderMaterial({
-		vertexShader: VERTEX,
-		fragmentShader: MIST,
-		uniforms: {
-			time: { value: 0 },
-			aspect: { value: 1 },
-			height: { value: 1 }
-		},
-		depthTest: false,
-		depthWrite: false
-	});
-	// A quarter of the canvas's CSS pixels, in each direction: plenty for something this soft,
-	// and a fraction of the noise to work out each frame
-	const small = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
-	const apply = new THREE.ShaderMaterial({
-		vertexShader: VERTEX,
-		fragmentShader: APPLY,
-		uniforms: { mist: { value: small.texture } },
-		transparent: true,
-		depthTest: false,
-		depthWrite: false,
-		// What's drawn is kept only as much as there's mist: its colour and its alpha, which
-		// the canvas holds premultiplied, are both multiplied by the mist's alpha
-		blending: THREE.CustomBlending,
-		blendEquation: THREE.AddEquation,
-		blendSrc: THREE.ZeroFactor,
-		blendDst: THREE.SrcAlphaFactor,
-		blendSrcAlpha: THREE.ZeroFactor,
-		blendDstAlpha: THREE.SrcAlphaFactor
-	});
-	const mistScene = quad(mist);
-	const applyScene = quad(apply);
-
-	return {
-		/** For a canvas `width` by `height` CSS pixels */
-		resize(width: number, height: number) {
-			mist.uniforms.aspect!.value = width / height;
-			mist.uniforms.height!.value = height;
-			small.setSize(Math.ceil(width / 4), Math.ceil(height / 4));
-		},
-
-		/** Over what's drawn, the mist as it is `time` seconds in */
-		apply(time: number) {
-			const clear = renderer.autoClear;
-			mist.uniforms.time!.value = time;
-			renderer.setRenderTarget(small);
-			renderer.render(mistScene, flat);
-			renderer.setRenderTarget(null);
-			renderer.autoClear = false;
-			renderer.render(applyScene, flat);
-			renderer.autoClear = clear;
-		},
-
-		dispose() {
-			small.dispose();
-		}
-	};
-}
+// The foot of the page fades into the page's own colour over this many CSS pixels, where a
+// browser takes the colour of its bars and its overscroll from it
+const FOOT = 160;
+// How much of the sky's colour is left, `up` CSS pixels above the foot
+const misted = (up: number) => {
+	const f = Math.min(1, Math.max(0, up / FOOT));
+	return f * f * f * (f * (f * 6 - 15) + 10);
+};
+// CSS pixels to each pixel of the water running on down the page: it's one colour all over and
+// its edge is soft
+const COARSE = 8;
 
 const flat = new THREE.Camera();
 
@@ -248,23 +184,26 @@ export interface Colours {
 }
 
 /**
- * The sky and the sea, on a canvas of their own beneath the bridge's and reaching on down the
- * page, in the horizon's colour, below the sea: the sky's colours, the
- * sun, moon, stars and hills drawn through `camera`, and the sea set in type on `sea`, all
- * thinning out at the edge into mist, so it melts into the page with no edge anywhere
+ * The sky and the sea, on a canvas of their own beneath the bridge's: the sky's colours, the
+ * sun, moon, stars and hills drawn through `camera`, and the sea set in type. Below the sea the
+ * water runs on down to the foot of the page on `depths`, a canvas of its own that's only drawn
+ * when its colour or the page's size changes: a long page is many times the size of the scene,
+ * and drawing all of it every frame was most of the work of a frame
  */
 export function createMist(
 	canvas: HTMLCanvasElement,
+	depths: HTMLCanvasElement,
 	scene: THREE.Scene,
 	camera: THREE.Camera,
-	sea: HTMLCanvasElement
+	sea: Sea
 ) {
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-	renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
 	renderer.autoClear = false;
 	renderer.setClearColor(0x000000, 0);
-	const mask = createMask(renderer);
+	const water = depths.getContext('2d')!;
+	// How far down the page the foot of it is, from the top of the canvas
+	let foot = 1;
 
 	const sky = new THREE.ShaderMaterial({
 		vertexShader: VERTEX,
@@ -288,15 +227,11 @@ export function createMist(
 	});
 	const skyScene = quad(sky);
 
-	// The sea's own canvas, drawn in as a picture beneath the bridge
-	const water = new THREE.CanvasTexture(sea);
-	water.generateMipmaps = false;
-	water.minFilter = THREE.LinearFilter;
 	const seaScene = quad(
 		new THREE.ShaderMaterial({
 			vertexShader: VERTEX,
-			fragmentShader: PICTURE,
-			uniforms: { picture: { value: water } },
+			fragmentShader: SEA,
+			uniforms: sea.uniforms,
 			transparent: true,
 			depthTest: false,
 			depthWrite: false
@@ -304,15 +239,42 @@ export function createMist(
 	);
 	const seaQuad = seaScene.children[0]!;
 
+	// The water, one colour all the way down, and misting out across the foot, its edge rising
+	// and falling in broad swells, so it never runs straight across
+	function deepen() {
+		const { width, height } = depths;
+		if (!width || !height) return;
+		const [r, g, b] = (sky.uniforms.sea!.value as THREE.Vector3).toArray().map((c) => c * 255);
+		water.clearRect(0, 0, width, height);
+		water.fillStyle = `rgb(${r} ${g} ${b})`;
+		water.fillRect(0, 0, width, height);
+		const rows = Math.min(height, Math.ceil((FOOT * 1.6) / COARSE));
+		const band = water.getImageData(0, height - rows, width, rows);
+		for (let x = 0; x < width; x++) {
+			const p = (((x - width / 2) * COARSE) / 800) * 0.9 + 3.1;
+			const i = Math.floor(p);
+			const along = THREE.MathUtils.smoothstep(p - i, 0, 1);
+			const swell = THREE.MathUtils.lerp(hash(i, 0), hash(i + 1, 0), along);
+			const edge = FOOT * 0.6 * THREE.MathUtils.smoothstep(swell, 0.15, 0.85);
+			for (let y = 0; y < rows; y++) {
+				band.data[(y * width + x) * 4 + 3] = 255 * misted((rows - y - 0.5) * COARSE - edge);
+			}
+		}
+		water.putImageData(band, 0, height - rows);
+	}
+
 	return {
 		/**
-		 * `width` by `height` CSS pixels, at `ratio` pixels to each, the sea `top` of them down
-		 * and `below` of them high, the horizon `line` of them down
+		 * `width` CSS pixels wide, at `ratio` pixels to each, the sea `top` of them down and
+		 * `below` of them high, the horizon `line` of them down, and the foot of the page `page`
+		 * of them down. Returns how high the canvas is
 		 */
-		resize(width: number, height: number, top: number, below: number, ratio: number, line: number) {
+		resize(width: number, page: number, top: number, below: number, ratio: number, line: number) {
+			// By a scene's height below the horizon the sky has turned the one colour of the water
+			const height = Math.ceil(Math.min(page, Math.max(top, line) + below));
+			foot = page;
 			renderer.setPixelRatio(ratio);
 			renderer.setSize(width, height);
-			mask.resize(width, height);
 			sky.uniforms.line!.value = line;
 			sky.uniforms.height!.value = height;
 			sky.uniforms.wide!.value = width;
@@ -321,8 +283,14 @@ export function createMist(
 			seaQuad.scale.y = share;
 			seaQuad.position.y = 1 - (2 * top + below) / height;
 			seaQuad.updateMatrixWorld();
-			// The sea's canvas has changed size, so it's uploaded afresh
-			water.dispose();
+			// Over the last pixel of the canvas, so there's never a gap between the two
+			const rest = Math.max(0, page - height + 1);
+			depths.width = Math.ceil(width / COARSE);
+			depths.height = Math.ceil(rest / COARSE);
+			depths.style.width = `${width}px`;
+			depths.style.height = `${rest}px`;
+			deepen();
+			return height;
 		},
 
 		/** The sky's colours, top and horizon, from 0 to 255, and the exposure the scene's lit at */
@@ -332,6 +300,7 @@ export function createMist(
 				sky.uniforms[name]!.value.set(r! / 255, g! / 255, b! / 255);
 			}
 			renderer.toneMappingExposure = exposure;
+			deepen();
 		},
 
 		/**
@@ -347,7 +316,7 @@ export function createMist(
 		},
 
 		/**
-		 * The sky's colour, from 0 to 255, `y` CSS pixels down the canvas in the middle of it,
+		 * The sky's colour, from 0 to 255, `y` CSS pixels down the page from the canvas's top in the middle of it,
 		 * as the sky's shader and the mist over it work it out, if without the mist's swells
 		 */
 		colourAt(y: number): number[] {
@@ -356,7 +325,6 @@ export function createMist(
 			const [top, mid, horizon, sea] = ['top', 'mid', 'horizon', 'sea'].map(get) as number[][];
 			const line = u.line!.value as number;
 			const scene = u.scene!.value as number;
-			const height = u.height!.value as number;
 			const near = Math.exp(-(((0.5 - (u.sunX!.value as number)) / 0.55) ** 2));
 			const mixed = (a: number[], b: number[], t: number) => a.map((c, i) => c + (b[i]! - c) * t);
 			const step = (from: number, to: number, x: number) => {
@@ -378,27 +346,21 @@ export function createMist(
 			const glowing = u.glowing!.value as number;
 			colour = mixed(colour, mixed(low, [1, 1, 1], 0.4 * glowing ** 2), glow * 0.85 * glowing);
 			// thinned out into the page's own colour across the foot
-			const f = Math.min(1, Math.max(0, (height - y - 0.3 * 160) / 160));
-			const mist = f * f * f * (f * (f * 6 - 15) + 10);
-			return mixed(top!, colour, mist).map((c) => c * 255);
+			return mixed(top!, colour, misted(foot - y - 0.3 * FOOT)).map((c) => c * 255);
 		},
 
-		/** The sky as it is `time` seconds in, the mist drifted that far, once the sea's drawn */
-		draw(time: number) {
+		/** The sky and the sea, once the sea's been worked out */
+		draw() {
 			renderer.clear();
 			renderer.render(skyScene, flat);
 			const layers = camera.layers.mask;
 			camera.layers.set(SKY_LAYER);
 			renderer.render(scene, camera);
 			camera.layers.mask = layers;
-			water.needsUpdate = true;
 			renderer.render(seaScene, flat);
-			mask.apply(time);
 		},
 
 		dispose() {
-			mask.dispose();
-			water.dispose();
 			renderer.dispose();
 		}
 	};

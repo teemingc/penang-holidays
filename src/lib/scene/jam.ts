@@ -106,15 +106,10 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 	const across = Float32Array.from(laneOf, (l) => LANES[l]!.z);
 	const drift = new Float32Array(CARS);
 	const changed = new Float64Array(CARS).fill(-Infinity);
-	const queues = LANES.map((lane, l) =>
-		Array.from({ length: PER_LANE }, (_, i) => l * PER_LANE + (lane.way > 0 ? PER_LANE - 1 - i : i))
-	);
+	const queues = LANES.map((_, l) => Array.from({ length: PER_LANE }, (_, i) => l * PER_LANE + i));
 	const queued = new Uint8Array(CARS).fill(1);
-	// The heads of the queues a whole span short of the far end, which is the same place on the
-	// bridge, so they don't come round to the back again for an hour of lurching
-	const front = LANES.map(
-		(lane, l) => (lane.way > 0 ? (PER_LANE - 1) * CAR_GAP - SPAN : 0) + l * 2.3
-	);
+	// The heads of the queues by the far end, no two lanes in line
+	const front = LANES.map((_, l) => (PER_LANE - 1) * CAR_GAP + l * 2.3);
 	// How far each lane has come; how far apart the cars are, further the fewer there are; and
 	// how much of a jam it is, from 1, stop and go, to 0, flowing, each eased towards where the
 	// time of day would have them
@@ -145,14 +140,17 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 		return best;
 	}
 
+	// Driving in from before the near end, out of sight, behind everyone already in the lane.
+	// Never straight to where the jam would have it, which can be halfway along the bridge
 	function rejoin(n: number, l: number, t: number) {
 		const lane = queues[l]!;
 		const last = lane[lane.length - 1];
 		slot[n] = last === undefined ? 0 : slot[last]! + 1;
 		laneOf[n] = l;
 		across[n] = LANES[l]!.z;
-		travelled[n] = Math.min(travelled[n]!, placed(n, l, t));
-		pace[n] = 0;
+		const behind = last === undefined ? 0 : travelled[last]! - CAR_GAP;
+		travelled[n] = Math.min(0, behind, placed(n, l, t));
+		pace[n] = drivers[n]!.top;
 		lane.push(n);
 		queued[n] = 1;
 	}
@@ -227,13 +225,11 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 				const n = lane.shift()!;
 				renumber(lane, 0);
 				progress[l]! -= gap;
-				travelled[n]! -= SPAN;
 				rejoin(n, shortest(l), t);
 			}
 		});
 		for (let n = 0; n < CARS; n++) {
 			if (!queued[n] && !taken.has(n) && !parked.has(n)) {
-				travelled[n] = 0;
 				rejoin(n, shortest(Math.floor(n / PER_LANE)), t);
 			}
 		}
@@ -285,7 +281,7 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 		// Then the overtaking, a car at a time
 		for (const n of moving) {
 			const l = laneOf[n]!;
-			overtake(n, l, queues[l]!.indexOf(n), t);
+			overtake(n, l, slot[n]!, t);
 		}
 		// Swinging across into the lane they're in
 		for (let n = 0; n < CARS; n++) {
