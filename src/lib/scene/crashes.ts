@@ -1,7 +1,7 @@
 import { isHeavy, shapeOf } from './fleet.js';
 import type { Jam } from './jam.js';
 import { CARS, hash, lanesGoing, roadX } from './layout.js';
-import { SHOULDER, type Riders } from './riders.js';
+import { EDGE, SHOULDER, type Riders } from './riders.js';
 
 // What happens when, in seconds from the knock
 const LANDED = 1.3;
@@ -56,10 +56,11 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.
  */
 export function createCrashes(
 	jam: Jam,
-	{ riders }: Riders,
+	riding: Riders,
 	stopped: Set<number>,
 	gone: { car: (n: number) => boolean; rider: (i: number) => boolean }
 ) {
+	const { riders } = riding;
 	const half = Float32Array.from({ length: CARS }, (_, n) => shapeOf(n).length / 2);
 	let current: (Crash & { out: number; lands: number }) | null = null;
 	let next = 12;
@@ -103,11 +104,10 @@ export function createCrashes(
 			.sort((a, b) => a.far - b.far)
 			.slice(0, HELPERS)
 			.map(({ j }) => j);
-		rider.held = true;
-		rider.pace = rider.drift = 0;
+		riding.knockOver(i);
 		stopped.add(car);
 		const lands = Math.max(front + 1.5, Math.min(front + 3, free));
-		for (const j of helpers) riders[j]!.stop = lands - 3;
+		for (const j of helpers) riding.pullOver(j, lands - 3);
 		const thrown = { along: rider.along, out: rider.out, height: 0, tip: 0, turn: 0 };
 		current = {
 			rider: i,
@@ -127,20 +127,15 @@ export function createCrashes(
 
 	function end(t: number) {
 		if (!current) return;
-		const rider = riders[current.rider]!;
-		rider.held = false;
-		rider.line = SHOULDER;
-		rider.weaves = t + 4;
+		riding.recover(current.rider, t);
 		stopped.delete(current.car);
-		for (const j of current.helpers) riders[j]!.stop = null;
+		for (const j of current.helpers) riding.pullOver(j, null);
 		current = null;
 		next = t + mix(QUIET[0], QUIET[1], hash(t, 7));
 	}
 
 	function play(crash: NonNullable<typeof current>) {
 		const { since, bike, person, from, out, lands, lane } = crash;
-		const rider = riders[crash.rider]!;
-		const edge = rider.edge;
 		const fly = Math.min(1, since / LANDED);
 		const arc = 4 * fly * (1 - fly);
 		// Slowing all the way, along the road too once they've landed
@@ -150,7 +145,7 @@ export function createCrashes(
 		const stood = Math.min(1, push * 6);
 		// The motorcycle cartwheels, and lies on its side until it's stood up
 		bike.along = mix(from, lands, slide);
-		bike.out = mix(mix(out, lane, slide), edge, push);
+		bike.out = mix(mix(out, lane, slide), EDGE, push);
 		bike.height = 2.6 * arc + 0.25 * fly * (1 - stood);
 		bike.tip = since < PUSHED[0] ? spin * (Math.PI * 2.5) : (Math.PI / 2) * (1 - stood);
 		bike.turn = mix(0, 2.2, slide) * (1 - push);
@@ -158,13 +153,12 @@ export function createCrashes(
 		const up = mix(0, 1, since - UP);
 		const walk = mix(0, 1, (since - UP - 1) / 3);
 		person.along = mix(from, lands + 0.6, slide);
-		person.out = mix(mix(out, lane + 0.9, slide), edge - 0.5, walk);
+		person.out = mix(mix(out, lane + 0.9, slide), EDGE - 0.5, walk);
 		person.height = 3.4 * arc + 0.2 * fly * (1 - up);
 		person.tip = (spin * Math.PI * (1 - up)) / 2;
 		person.turn = mix(0, 3, slide);
 		// Everyone behind rides around it
-		rider.along = bike.along;
-		rider.out = bike.out;
+		riding.carry(crash.rider, bike.along, bike.out);
 		if (since > DRIVES_ON) stopped.delete(crash.car);
 	}
 

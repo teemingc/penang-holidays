@@ -163,11 +163,12 @@
 			palette = paletteAt(sun);
 			heavens.light(sun, palette);
 			const { direction, night, twilight, overhead } = lights.light(sun, palette);
+			sea.light(phaseOf(sun));
 			// Only the sun casts a shadow worth seeing on the sea, and it's only worked out again once
-			// the sun's let go of, as it takes too long to do every frame
-			if (!dragged()) {
-				sea.light(direction, night ? 0 : Math.min(1, palette.strength / 1.2), phaseOf(sun));
-			}
+			// the sun's let go of, as it takes too long to do every frame. At night there's none to work
+			// out, and the day's would be left as a hole in the sea
+			if (night || !dragged())
+				sea.shadow(direction, night ? 0 : Math.min(1, palette.strength / 1.2));
 
 			// The bridge's lights come on as the sky darkens
 			bridge.light(palette.lamps);

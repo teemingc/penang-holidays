@@ -49,7 +49,7 @@
 	};
 	const DOCS = $derived(docs(language));
 
-	let stage = $state<'idle' | 'sending' | 'done'>('idle');
+	let sending = $state(false);
 	// The docs, or the response to the last request
 	let view = $state<'docs' | 'response'>('docs');
 	let elapsed = $state(0);
@@ -158,7 +158,7 @@
 
 	async function send() {
 		const id = ++run;
-		stage = 'sending';
+		sending = true;
 		// As they are now: a switch of language changes them before the response is in
 		const sent = { url: path, path: endpoint };
 		const started = performance.now();
@@ -185,7 +185,7 @@
 			});
 		// Another request has taken this one's place, or it's gone from the page
 		if (id !== run) return;
-		stage = 'done';
+		sending = false;
 		view = 'response';
 		elapsed = took;
 		status = answer;
@@ -193,7 +193,6 @@
 	}
 
 	function readDocs() {
-		stage = 'idle';
 		view = 'docs';
 		settle({ path: TEMPLATE, body: DOCS, status: '', time: '', headers: exampleHeaders }, ++run);
 	}
@@ -212,7 +211,7 @@
 	$effect(() => {
 		if (language === named) return;
 		named = language;
-		untrack(() => (view === 'docs' && stage !== 'sending' ? readDocs() : send()));
+		untrack(() => (view === 'docs' && !sending ? readDocs() : send()));
 	});
 </script>
 
@@ -256,7 +255,7 @@
 	     Both labels share its place, as wide as the longer, and swap there, so nothing on the row
 	     moves when they do or when the status lands beside them -->
 	<div class="bar">
-		<button class="send" onclick={view === 'docs' ? send : readDocs} disabled={stage === 'sending'}>
+		<button class="send" onclick={view === 'docs' ? send : readDocs} disabled={sending}>
 			<!-- Both are there, to size the key by; only the one shown is read out -->
 			<span class={['label', { gone: view !== 'docs' }]} aria-hidden={view !== 'docs'}>
 				<span class="keycap" aria-hidden="true">↵</span>
@@ -295,7 +294,7 @@
 	{/snippet}
 
 	<!-- Fading back while the request's on its way, until the response glitches in over it -->
-	<div class={['terminal', { waiting: stage === 'sending' }]}>
+	<div class={['terminal', { waiting: sending }]}>
 		<!-- Unseen, the docs as they first show and in english, to size the box by on a phone -->
 		{#each [docsTokens, tallestTokens] as fit, i (i)}
 			<div class="fit" aria-hidden="true">
@@ -315,7 +314,7 @@
 	</div>
 	<!-- Read out once when the response arrives, not as it streams in -->
 	<span class="visually-hidden" role="status"
-		>{stage === 'sending' ? m.sending() : stage === 'done' ? `${status}, ${elapsed} ms` : ''}</span
+		>{sending ? m.sending() : view === 'response' ? `${status}, ${elapsed} ms` : ''}</span
 	>
 </div>
 

@@ -119,7 +119,6 @@ export function createSmoke(
 	let spare = new Float32Array(0);
 	let W = 0;
 	let H = 0;
-	let stirred = -Infinity;
 
 	// The canvas the smoke is drawn on: over the header and a margin around it, for anything
 	// pushed or blown out past its edges
@@ -162,6 +161,8 @@ export function createSmoke(
 	const smokeScene = new THREE.Scene().add(smokeQuad);
 	const smokeCamera = new THREE.Camera();
 	let smoking = false;
+	// All but drifted back together, for the header to take its place again
+	let healed = false;
 
 	// The header's words as they are now, every letter where the page has put it. The flag
 	// isn't in it: the page's own keeps waving in its place, untouched
@@ -300,7 +301,6 @@ export function createSmoke(
 	function stop() {
 		if (!smoking) return;
 		smoking = false;
-		stirred = -Infinity;
 		overlay.style.display = 'none';
 		for (const words of written) {
 			words.style.color = '';
@@ -433,13 +433,13 @@ export function createSmoke(
 					pushY[c] = pushY[c]! + (uy * weight - pushY[c]!) * weight;
 				}
 			}
-			stirred = performance.now();
+			healed = false;
 			start();
 		},
 
 		settle(dt: number) {
-			if (stirred === -Infinity) return;
-			if (stirred === 0) {
+			if (!smoking) return;
+			if (healed) {
 				owed = 0;
 				stop();
 				calm();
@@ -464,7 +464,7 @@ export function createSmoke(
 					field.set(spare);
 				}
 			}
-			if (paint() < 0.02) stirred = 0;
+			healed = paint() < 0.02;
 			smoke.render(smokeScene, smokeCamera);
 		},
 

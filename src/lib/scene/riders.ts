@@ -8,6 +8,8 @@ const LINES = [3.9, 7.3, 10.7];
 const [EAST, WEST] = [lanesGoing(1), lanesGoing(-1)];
 /** The line along the shoulder */
 export const SHOULDER = 2;
+/** And how far out from the median that is */
+export const EDGE = LINES[SHOULDER]!;
 /** Half a motorcycle's length */
 const HALF = 1;
 /** How near the side of a car, or the middle of another motorcycle, one can pass */
@@ -44,8 +46,7 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 		/** Knocked over, and not riding: see crashes.ts */
 		held: false,
 		/** Where it's pulling over on the shoulder, to help */
-		stop: null as number | null,
-		edge: LINES[SHOULDER]!
+		stop: null as number | null
 	}));
 	// How fast each car is really going: the jam's own pace is nothing for one keeping its place
 	const speed = new Float32Array(CARS);
@@ -161,7 +162,24 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 	}
 
 	return {
-		riders,
+		/** Where each is and what it's doing, only changed here */
+		riders: riders as readonly Readonly<Rider>[],
+		/** Knocks one over, to be moved by `carry` until it can `recover` */
+		knockOver(i: number) {
+			Object.assign(riders[i]!, { held: true, pace: 0, drift: 0 });
+		},
+		/** Where one that's knocked over has got to, for the others to ride around */
+		carry(i: number, along: number, out: number) {
+			Object.assign(riders[i]!, { along, out });
+		},
+		/** Back to riding, from the shoulder, at t */
+		recover(i: number, t: number) {
+			Object.assign(riders[i]!, { held: false, line: SHOULDER, weaves: t + 4 });
+		},
+		/** Has one make for the shoulder and stop at `along`, or with null, ride on */
+		pullOver(i: number, along: number | null) {
+			riders[i]!.stop = along;
+		},
 		update(t: number) {
 			const span = t - last;
 			if (span <= 0) return;

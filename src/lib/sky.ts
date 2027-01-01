@@ -347,7 +347,7 @@ export function inksAcross(skies: Rgb[]): Inks {
 	return { dark, ink, soft: legible(ink, 0.74), faint: legible(ink, 0.54), accent };
 }
 
-export interface Moon extends Sun {
+export interface Moon {
 	/** How much of it is lit, from 0 at new moon to 1 at full */
 	lit: number;
 	/** Growing towards full, rather than shrinking from it */
@@ -355,7 +355,7 @@ export interface Moon extends Sun {
 }
 
 /**
- * The moon's position over George Town and its phase, after the low-precision formulas in
+ * The moon's phase, after the low-precision formulas in
  * Jean Meeus's Astronomical Algorithms, good to a degree or so
  */
 export function moonAt(date: Date): Moon {
@@ -383,18 +383,6 @@ export function moonAt(date: Date): Moon {
 			0.0003 * Math.sin(3 * sunAnomaly));
 	const sun = toEquator(sunAnomaly + centre + rad * 102.9372 + Math.PI, 0);
 
-	const latitude = radians(LATITUDE);
-	const hourAngle = rad * (280.16 + 360.9856235 * d) + radians(LONGITUDE) - moon.ra;
-	const elevation = Math.asin(
-		Math.sin(latitude) * Math.sin(moon.dec) +
-			Math.cos(latitude) * Math.cos(moon.dec) * Math.cos(hourAngle)
-	);
-	// Measured from the south, westwards, then turned to clockwise from the north
-	const fromSouth = Math.atan2(
-		Math.sin(hourAngle),
-		Math.cos(hourAngle) * Math.sin(latitude) - Math.tan(moon.dec) * Math.cos(latitude)
-	);
-
 	// The angle between the sun and the moon, as seen from the earth, gives the phase
 	const apart = Math.acos(
 		Math.sin(sun.dec) * Math.sin(moon.dec) +
@@ -412,8 +400,6 @@ export function moonAt(date: Date): Moon {
 	);
 
 	return {
-		elevation,
-		azimuth: (fromSouth + Math.PI * 3) % (Math.PI * 2),
 		lit: (1 + Math.cos(phaseAngle)) / 2,
 		waxing: side < 0
 	};

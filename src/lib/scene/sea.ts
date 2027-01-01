@@ -265,13 +265,17 @@ export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) 
 			uniforms.size.value.set(w, h);
 		},
 
-		/**
-		 * In the ink for the time of day, shaded from the sun shining from `towards`, as strongly as
-		 * `strength`, 0 for none
-		 */
-		light(towards: THREE.Vector3, strength: number, phase: Phase) {
+		/** In the ink for the time of day */
+		light(phase: Phase) {
 			uniforms.ink.value.copy(rgb(INKS[phase]));
 			darkInk = new THREE.Color(INKS[phase]).getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
+		},
+
+		/**
+		 * In the bridge's shadow from the sun shining from `towards`, as strongly as `strength`, 0
+		 * for none. Too slow to work out every frame
+		 */
+		shadow(towards: THREE.Vector3, strength: number) {
 			sunward.copy(towards);
 			shade = strength;
 			shadeCells();

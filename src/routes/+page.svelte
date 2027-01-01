@@ -756,7 +756,7 @@
 	}
 
 	/* Taller than it's wide, the scene's camera steps back from a 30° to a 46° field of view
-	   (src/lib/Scene.svelte), so the bridge shrinks by tan(15°) / tan(23°) about the middle */
+	   (src/lib/scene/lens.ts), so the bridge shrinks by tan(15°) / tan(23°) about the middle */
 	@container (aspect-ratio < 1) {
 		.still {
 			background-size: auto 63.1%;

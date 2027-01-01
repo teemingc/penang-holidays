@@ -2,6 +2,7 @@
 // over Penang. src/lib/boot.ts paints it before the first frame, and src/routes/+page.svelte
 // keeps it up to date after, both from here, so they can't disagree
 
+import { horizonAt } from './scene/lens.js';
 import {
 	inksFor,
 	paletteAt,
@@ -50,8 +51,7 @@ export function tint(sun: Sun) {
  * so the page doesn't change all over once it's drawn, and in its place if it can't be. From
  * the top of the sky through the band above the horizon to the horizon itself, brightest
  * there, then the water, on down to the foot of the page, where it thins into the page's own
- * colour. The horizon is where the scene's camera puts it, a sixth of the way down the
- * bridge's frame, or with the camera stepped back for a tall one, a little under a third
+ * colour.
  */
 export function paintSky(top: number[], palette: Palette, elevation: number) {
 	const pane = document.querySelector('.sky');
@@ -61,7 +61,7 @@ export function paintSky(top: number[], palette: Palette, elevation: number) {
 	const start = pane.getBoundingClientRect().top + scrollY;
 	const end = document.body.getBoundingClientRect().bottom + scrollY;
 	const scene = frame.height;
-	const line = frame.top + scrollY + scene * (frame.width / scene < 1 ? 0.291 : 0.169);
+	const line = frame.top + scrollY + scene * horizonAt(frame.width / scene);
 	const deep = waterOf(palette, elevation);
 	// Fainter after dark, and never white
 	const dark = Math.min(1, Math.max(0, -elevation / ((8 * Math.PI) / 180)));

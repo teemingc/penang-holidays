@@ -5,13 +5,6 @@ import { seeded } from './layout.js';
 // How far off the sky is drawn
 const SKY = 9000;
 
-const skyward = (elevation: number, azimuth: number, target: THREE.Vector3) =>
-	target.set(
-		Math.sin(azimuth) * Math.cos(elevation),
-		Math.sin(elevation),
-		-Math.cos(azimuth) * Math.cos(elevation)
-	);
-
 const heavenly = (map: THREE.Texture, color: number, additive: boolean) =>
 	new THREE.Sprite(
 		new THREE.SpriteMaterial({
@@ -25,8 +18,8 @@ const heavenly = (map: THREE.Texture, color: number, additive: boolean) =>
 	);
 
 /**
- * The sky: the sun, the moon in its phase and stars after dark, each where it really is over
- * George Town right now; and Penang Hill on the island beneath it
+ * The sky: the sun, the moon in its phase and stars after dark; and Penang Hill on the island
+ * beneath it
  */
 export function createHeavens(scene: THREE.Scene, camera: THREE.Camera, glow: THREE.Texture) {
 	const sunDisc = heavenly(glow, 0xfff1c8, true);
@@ -125,32 +118,19 @@ export function createHeavens(scene: THREE.Scene, camera: THREE.Camera, glow: TH
 	);
 
 	return {
-		/** Where the sun and moon are now, and how bright the moon and stars are against the sky */
+		/** The sun's colour, the moon's phase and how bright the stars are, for where the sun is */
 		light(sun: Sun, palette: Palette) {
-			skyward(sun.elevation, sun.azimuth, sunDisc.position)
-				.multiplyScalar(SKY)
-				.add(camera.position);
-			sunDisc.visible = sun.elevation > -0.03;
 			// Redder near the horizon
 			const low = 1 - Math.min(1, Math.max(0, sun.elevation / 0.3));
 			sunDisc.material.color.set(0xfff1c8).lerp(new THREE.Color(0xff8a40), low);
 
 			const moon = moonAt(now());
-			skyward(moon.elevation, moon.azimuth, moonDisc.position)
-				.multiplyScalar(SKY * 0.95)
-				.add(camera.position);
-			moonGlow.position.copy(moonDisc.position);
-			moonDisc.visible = moonGlow.visible = moon.elevation > -0.02;
 			// Drawn again only when its phase has changed enough to see
 			const phase = `${Math.round(moon.lit * 200)}${moon.waxing}`;
 			if (phase !== drawn) drawMoon(moon.lit, moon.waxing);
 			drawn = phase;
 			moonLit = moon.lit;
 			lamps = palette.lamps;
-			// Pale in daylight, bright at night
-			moonDisc.material.opacity = 0.45 + 0.55 * palette.lamps;
-			moonGlow.material.opacity = 0.6 * palette.lamps * moon.lit ** 0.7;
-
 			starlight = Math.max(0, (palette.lamps - 0.4) / 0.6);
 		},
 

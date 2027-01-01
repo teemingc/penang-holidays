@@ -1,12 +1,11 @@
 import * as THREE from 'three';
-import { downScreen } from './screen.js';
+import { EYE, LOOK, fovAt, horizonAt } from './lens.js';
 
 /** The camera on the bridge, and the wider views of the same scene its canvases are drawn in */
 export function createViews() {
 	const camera = new THREE.PerspectiveCamera(30, 1, 1, 20000);
-	// Up high off the south shore, looking down on the main span
-	camera.position.set(-250, 110, 330);
-	camera.lookAt(40, 32, 0);
+	camera.position.set(...EYE);
+	camera.lookAt(...LOOK);
 	// The bridge's canvas reaches up behind the header, so a car flung high can fly across the
 	// window and through the words. It's drawn through a second camera that sees the same view as
 	// the first, extended upwards; everything else works in the first camera's view
@@ -36,8 +35,7 @@ export function createViews() {
 			size = next;
 			const { w, h, left, above, across } = size;
 			camera.aspect = w / h;
-			// Narrow screens step back, to keep both pylons in view
-			camera.fov = w / h < 1 ? 46 : 30;
+			camera.fov = fovAt(w / h);
 			camera.updateProjectionMatrix();
 			// Never rendered itself, so its place in the world is kept up to date here
 			camera.updateMatrixWorld();
@@ -45,11 +43,7 @@ export function createViews() {
 			tall.setViewOffset(w, h, 0, -above, w, h + above);
 			broad.copy(camera);
 			broad.setViewOffset(w, h, -left, 0, across, h);
-			// Where the sea meets the sky: a point on the water far off in the direction the camera
-			// looks, on screen
-			const ahead = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
-			const far = camera.position.clone().addScaledVector(ahead, 15000).setY(0).project(camera);
-			return downScreen(far.y, h);
+			return horizonAt(w / h) * h;
 		},
 
 		/** Once the sky's canvas is known to be `height` high */
