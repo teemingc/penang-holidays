@@ -5,7 +5,7 @@ import type { Traffic } from './traffic.js';
 
 // What's heard on the bridge, lettered as in a comic: horns, drivers with something to say to
 // whoever cut in, and a crash
-const HORNS = ['PONNN!', 'PIN PIN!', 'HONK!', 'PON PON!'];
+const HORNS = ['HOOONK!', 'BEEEEP!', 'HONK HONK!', 'BLAAARE!'];
 const CURSES = ['@#$%!', 'WOI!', 'ALAMAK!', 'AIYOH!', '&*@#!!', 'HOI!'];
 const BANG = 'BANG!';
 type Kind = 'horn' | 'curse' | 'bang';
