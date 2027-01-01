@@ -1,4 +1,4 @@
-import { LANES, PER_LANE, hash } from './layout.js';
+import { PER_LANE, hash } from './layout.js';
 
 // What's driven in Penang, from the registrations data.gov.my publishes, 2010 to 2026. Dealers
 // have filed most of them since 2015 without saying which state, so the colours are the
@@ -154,9 +154,8 @@ const CAR_SHAPES: Shape[] = [
 	}
 ].map((shape) => ({ ...shape, paint: CAR_PAINT }) as Shape);
 /**
- * Lorries and buses, and how many in a hundred of the left lane they are: the law keeps them to
- * it. As many lorries as are registered, and more of the buses and container lorries, which
- * are on the road all day
+ * Lorries and buses. As many lorries as are registered, and more of the buses and container
+ * lorries, which are on the road all day
  */
 const HEAVY_SHAPES: Shape[] = [
 	// A box lorry
@@ -208,13 +207,13 @@ function pick<T>(from: readonly T[], share: (one: T) => number, at: number): T {
 	return from.find((one) => (left -= share(one)) < 0) ?? from[0]!;
 }
 
-// The left lane each way is the one by the edge
-const LEFT = Math.max(...LANES.map(({ z }) => Math.abs(z)));
-const HEAVY = HEAVY_SHAPES.reduce((sum, { share }) => sum + share, 0) / 100;
+// How many in a hundred of each lane they are, from the right, by the median, to the left. The
+// law would have them all in the left one, but plenty of drivers don't
+const HEAVY = [6, 5, 5];
 
 export function shapeOf(n: number) {
-	const left = Math.abs(LANES[Math.floor(n / PER_LANE)]!.z) === LEFT;
-	const shapes = left && hash(n, 14) < HEAVY ? HEAVY_SHAPES : CAR_SHAPES;
+	const lane = Math.floor(n / PER_LANE) % HEAVY.length;
+	const shapes = hash(n, 14) * 100 < HEAVY[lane]! ? HEAVY_SHAPES : CAR_SHAPES;
 	return pick(shapes, ({ share }) => share, hash(n, 13));
 }
 export const carPaint = (n: number) => pick(shapeOf(n).paint, ([, share]) => share, hash(n, 11))[0];

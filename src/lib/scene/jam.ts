@@ -21,7 +21,8 @@ type Driver = {
 };
 
 function driver(n: number): Driver {
-	// Lorries and buses, slow to get going and to stop
+	// Lorries and buses, slow to get going and to stop. They overtake all the same, and a third
+	// of them hog the right lane
 	if (isHeavy(shapeOf(n)))
 		return {
 			top: 17 + hash(n, 1) * 4,
@@ -30,7 +31,7 @@ function driver(n: number): Driver {
 			standing: 6.4,
 			headway: 0.7,
 			cut: [20, 14],
-			hog: false,
+			hog: hash(n, 2) < 0.33,
 			swerve: 1
 		};
 	const kind = hash(n, 0);
@@ -118,10 +119,9 @@ export function createJam(
 	const drivers = Array.from({ length: CARS }, (_, n) => driver(n));
 	// A little irregularity, so the queue doesn't look drawn with a ruler
 	const jitter = Array.from({ length: CARS }, (_, i) => Math.sin(i * 12.9898) * 1.2);
-	const heavy = Array.from({ length: CARS }, (_, n) => isHeavy(shapeOf(n)));
 	// The room each takes up beyond a car's, and how much of that there is ahead of it
 	const extra = Float32Array.from({ length: CARS }, (_, n) =>
-		heavy[n] ? shapeOf(n).length - 4.3 : 0
+		isHeavy(shapeOf(n)) ? shapeOf(n).length - 4.3 : 0
 	);
 	const pushed = new Float64Array(CARS);
 	/** What two in line need on top of what two cars would */
@@ -169,10 +169,8 @@ export function createJam(
 	});
 	let last = 0;
 
-	// The shortest lane going the same way as lane l, or for a lorry or a bus, the left one it's
-	// always in
-	function shortest(l: number, n: number) {
-		if (heavy[n]) return Math.floor(n / PER_LANE);
+	// The shortest lane going the same way as lane l
+	function shortest(l: number) {
 		let best = l;
 		LANES.forEach((lane, m) => {
 			if (lane.way === LANES[l]!.way && queues[m]!.length < queues[best]!.length) best = m;
@@ -206,7 +204,7 @@ export function createJam(
 		const driver = drivers[n]!;
 		const lane = queues[l]!;
 		const leader = lane[q - 1];
-		if (heavy[n] || t - changed[n]! < 2) return false;
+		if (t - changed[n]! < 2) return false;
 		const inside = (m: number) => Math.abs(LANES[m]!.z) < Math.abs(LANES[l]!.z);
 		if (!driver.hog) {
 			if (leader === undefined || pace[leader]! > driver.top * 0.75) return false;
@@ -229,7 +227,11 @@ export function createJam(
 			if (after !== undefined && travelled[n]! - travelled[after]! - apart(after, n) < behind)
 				continue;
 			// Well clear of a crash, which is just in front of the car that's stopped
-			if (after !== undefined && stopped.has(after) && travelled[n]! - travelled[after]! < 14)
+			if (
+				after !== undefined &&
+				stopped.has(after) &&
+				travelled[n]! - travelled[after]! - apart(after, n) < 14
+			)
 				continue;
 			// Across, and everyone behind on both sides takes their new place in the queue
 			lane.splice(q, 1);
@@ -273,12 +275,12 @@ export function createJam(
 				const n = lane.shift()!;
 				renumber(lane, 0);
 				progress[l]! -= gap + extra[n]!;
-				rejoin(n, shortest(l, n));
+				rejoin(n, shortest(l));
 			}
 		});
 		for (let n = 0; n < CARS; n++) {
 			if (!queued[n] && !taken.has(n) && !parked.has(n)) {
-				rejoin(n, shortest(Math.floor(n / PER_LANE), n));
+				rejoin(n, shortest(Math.floor(n / PER_LANE)));
 			}
 		}
 		const moving: number[] = [];
