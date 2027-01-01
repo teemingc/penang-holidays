@@ -207,7 +207,7 @@
 		// the scene's fog, and misting it too hid it on wide screens
 		const sea = createSea(broad, bridge.lampHeads);
 		const mist = createMist(heaven, depths, scene, wide, sea);
-		const effects = createEffects(scene, bridge.glow, camera);
+		const effects = createEffects(scene, bridge.glow);
 		const cloth = header?.querySelector<HTMLElement>('.flag');
 		const flag = cloth ? createFlag(cloth, reduced) : null;
 		const smoke = header ? createSmoke(header, host, flag, reduced) : null;
