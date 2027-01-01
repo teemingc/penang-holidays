@@ -4,6 +4,9 @@ name: School holiday press releases
 # Aidilfitri, and says so in a press release rather than in the calendar. This reads its new
 # press releases and opens a pull request with the days they add for schools in Penang.
 # A release it can't be sure of fails the run, for someone to read.
+#
+# Disabled in the Actions tab, as the ministry's site blocks its requests. Until it's enabled
+# again, the days are added by hand: see the README.
 
 on:
   workflow_dispatch:
