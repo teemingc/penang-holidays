@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Bridge } from './bridge.js';
-import { SHAPES, type Shape, bikePaint, carPaint, shapeOf } from './fleet.js';
+import { SHAPES, bikePaint, carPaint, shapeOf } from './fleet.js';
 import { createCrashes } from './crashes.js';
 import { createJam } from './jam.js';
 import {
@@ -18,6 +17,7 @@ import {
 	hash,
 	wrap
 } from './layout.js';
+import { type Model, motorcycleModel, skinned, vehicleModel } from './models.js';
 import { createRiders } from './riders.js';
 
 // How busy the bridge is through the day, from 0, empty, to 1, jammed, by minutes past
@@ -59,40 +59,37 @@ const RACERS = [
 	{ lane: 3, speed: 68, colour: '#f4f4f2', from: 0 }
 ];
 
-/** How dark the windows are, and a rider's clothes, next to the paint */
-const GLASS = 0.16;
-const CLOTHES = 0.45;
+// Where a vehicle's too far off for its wheels to be made out, and a simpler model will do
+const FAR = 200;
 
-/** A box standing on `floor`, drawn in towards its top, its paint darkened by `shade` */
-function box(
-	[from, to]: [number, number],
-	[floor, top]: [number, number],
-	width: number,
-	{ shade = 1, taper = 0 } = {}
-) {
-	const geometry = new THREE.BoxGeometry(to - from, top - floor, width);
-	const at = geometry.attributes.position as THREE.BufferAttribute;
-	for (let i = 0; i < at.count; i++) {
-		if (at.getY(i) < 0) continue;
-		at.setX(i, at.getX(i) - Math.sign(at.getX(i)) * taper);
-		at.setZ(i, at.getZ(i) - Math.sign(at.getZ(i)) * taper * 0.35);
-	}
-	geometry.computeVertexNormals();
-	geometry.setAttribute(
-		'color',
-		new THREE.Float32BufferAttribute(new Array(at.count * 3).fill(shade), 3)
-	);
-	return geometry.translate((from + to) / 2, (floor + top) / 2, 0);
-}
-
-/** A body, windows all round and a roof */
-function carModel({ length, width, height, waist, back, front }: Shape) {
-	const roof = height - 0.12;
-	return mergeGeometries([
-		box([-length / 2, length / 2], [0.2, waist], width),
-		box([back, front], [waist, roof], width - 0.1, { shade: GLASS, taper: 0.3 }),
-		box([back + 0.25, front - 0.25], [roof, height], width - 0.3)
-	]);
+/**
+ * All of one kind of vehicle, drawn together: those near enough in full, the rest simply.
+ * Filled afresh each frame with the ones on the road
+ */
+function createHerd(scene: THREE.Scene, model: Model, material: THREE.Material, size: number) {
+	const [near, far] = [model.near, model.far].map((geometry) => {
+		const mesh = new THREE.InstancedMesh(geometry, material, size);
+		mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
+		mesh.frustumCulled = false;
+		scene.add(mesh);
+		return mesh;
+	}) as [THREE.InstancedMesh, THREE.InstancedMesh];
+	return {
+		clear() {
+			near.count = far.count = 0;
+		},
+		add(matrix: THREE.Matrix4, colour: THREE.Color, x: number) {
+			const mesh = x < FAR ? near : far;
+			mesh.setMatrixAt(mesh.count, matrix);
+			mesh.setColorAt(mesh.count++, colour);
+		},
+		done() {
+			for (const mesh of [near, far]) {
+				mesh.instanceMatrix.needsUpdate = true;
+				mesh.instanceColor!.needsUpdate = true;
+			}
+		}
+	};
 }
 
 /**
@@ -113,29 +110,21 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 	const stopped = new Set<number>();
 	const jam = createJam(taken, parked, stopped);
 
-	// The jam: every car an instance of the model of its kind
+	const skinOf = (model: Model, roughness = 0.35) =>
+		skinned(
+			bridge.lampLit(new THREE.MeshStandardMaterial({ map: model.skin, roughness, metalness: 0.1 }))
+		);
+
+	// The jam: every car one of its kind, in its own paint
 	const shapes = Array.from({ length: CARS }, (_, n) => shapeOf(n));
-	// Which of its kind each one is
-	const nth = new Uint16Array(CARS);
+	const colours = Array.from({ length: CARS }, (_, n) => new THREE.Color(carPaint(n)));
 	const kinds = new Map(
 		SHAPES.map((shape) => {
-			let count = 0;
-			shapes.forEach((s, n) => {
-				if (s === shape) nth[n] = count++;
-			});
-			const mesh = new THREE.InstancedMesh(
-				carModel(shape),
-				bridge.lampLit(
-					new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.1, vertexColors: true })
-				),
-				count
-			);
-			scene.add(mesh);
-			return [shape, mesh];
+			const model = vehicleModel(shape);
+			const size = shapes.filter((s) => s === shape).length;
+			return [shape, { model, herd: createHerd(scene, model, skinOf(model), size) }];
 		})
 	);
-	const meshOf = (n: number) => kinds.get(shapes[n]!)!;
-	for (let n = 0; n < CARS; n++) meshOf(n).setColorAt(nth[n]!, new THREE.Color(carPaint(n)));
 	// Each car's pair of lights on the end facing the viewer, just off the bumper: headlights
 	// coming, tail lights going. They come on as it gets dark
 	const headlights = bridge.lights(new Array(PER_LANE * 3 * 2 * 3).fill(0), 0xfff6e0, 8);
@@ -145,6 +134,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		jam.update(t);
 		const heads = headlights.geometry.attributes.position as THREE.BufferAttribute;
 		const tails = taillights.geometry.attributes.position as THREE.BufferAttribute;
+		for (const { herd } of kinds.values()) herd.clear();
 		let h = 0;
 		let k = 0;
 		LANES.forEach((lane, l) => {
@@ -163,9 +153,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 				spots.set(off ? [0, UNSEEN, 0] : [x, y, z], n * 3);
 				dummy.position.set(x, y, z);
 				dummy.rotation.set(0, yaw, lane.way > 0 ? slope : -slope);
-				dummy.scale.setScalar(gone ? 0 : 1);
+				dummy.scale.setScalar(1);
 				dummy.updateMatrix();
-				meshOf(n).setMatrixAt(nth[n]!, dummy.matrix);
+				if (!gone) kinds.get(shapes[n]!)!.herd.add(dummy.matrix, colours[n]!, x);
 				// The west end of each car faces the viewer
 				const end = x - shapes[n]!.length / 2 - 0.1;
 				for (const side of [-0.65, 0.65]) {
@@ -175,31 +165,13 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 				}
 			}
 		});
-		for (const mesh of kinds.values()) mesh.instanceMatrix.needsUpdate = true;
+		for (const { herd } of kinds.values()) herd.done();
 		heads.needsUpdate = tails.needsUpdate = true;
 	}
 
-	// Small motorcycles, a rider on each
-	const machine = mergeGeometries([
-		box([-0.95, 0.95], [0.15, 0.8], 0.4),
-		box([0.45, 0.65], [0.8, 1.1], 0.65)
-	]);
-	const bikeGeometry = mergeGeometries([
-		machine,
-		box([-0.45, 0.1], [0.8, 1.4], 0.5, { shade: CLOTHES }),
-		box([-0.3, 0], [1.4, 1.7], 0.28)
-	]);
-	const bikes = new THREE.InstancedMesh(
-		bikeGeometry,
-		bridge.lampLit(
-			new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1, vertexColors: true })
-		),
-		BIKES
-	);
-	for (let i = 0; i < BIKES; i++) {
-		bikes.setColorAt(i, new THREE.Color(bikePaint(i)));
-	}
-	scene.add(bikes);
+	const bike = motorcycleModel();
+	const bikeColours = Array.from({ length: BIKES }, (_, i) => new THREE.Color(bikePaint(i)));
+	const bikes = createHerd(scene, bike, skinOf(bike, 0.5), BIKES);
 	const bikeLights = bridge.lights(new Array(BIKES * 3).fill(0), 0xfff6e0, 3);
 	const bikeTails = bridge.lights(new Array(BIKES * 3).fill(0), 0xff2a1a, 2.4);
 	// Fewer about the quieter the bridge is
@@ -212,6 +184,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		weave(t);
 		const heads = bikeLights.geometry.attributes.position as THREE.BufferAttribute;
 		const tails = bikeTails.geometry.attributes.position as THREE.BufferAttribute;
+		bikes.clear();
 		riders.forEach((rider, i) => {
 			const { way, along } = rider;
 			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
@@ -226,15 +199,15 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			spots.set(off ? [0, UNSEEN, 0] : [x, y, z], (CARS + i) * 3);
 			dummy.position.set(x, y, z);
 			dummy.rotation.set(0, yaw, way > 0 ? slope : -slope);
-			dummy.scale.setScalar(hidden ? 0 : 1);
+			dummy.scale.setScalar(1);
 			dummy.updateMatrix();
-			bikes.setMatrixAt(i, dummy.matrix);
+			if (!hidden) bikes.add(dummy.matrix, bikeColours[i]!, x);
 			const facing = way < 0 ? heads : tails;
 			const unlit = way < 0 ? tails : heads;
 			facing.setXYZ(i, x - 1.1, hidden ? UNSEEN : y + 0.9, z);
 			unlit.setXYZ(i, 0, UNSEEN, 0);
 		});
-		bikes.instanceMatrix.needsUpdate = true;
+		bikes.done();
 		heads.needsUpdate = tails.needsUpdate = true;
 	}
 
@@ -244,18 +217,14 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		car: (n) => taken.has(n) || parked.has(n),
 		rider: missing
 	});
-	const solid = () =>
-		bridge.lampLit(new THREE.MeshStandardMaterial({ roughness: 0.6, vertexColors: true }));
-	const fallen = new THREE.Mesh(machine, solid());
-	const person = new THREE.Mesh(
-		mergeGeometries([
-			box([-0.15, 0.15], [0, 1.4], 0.5, { shade: CLOTHES }),
-			box([-0.15, 0.15], [1.4, 1.7], 0.28)
-		]),
-		solid()
-	);
+	const fallen = new THREE.Mesh(bike.machine, skinOf(bike, 0.5));
+	const person = new THREE.Mesh(bike.person, fallen.material);
 	const BITS = 16;
-	const bits = new THREE.InstancedMesh(box([-0.2, 0.2], [0, 0.12], 0.3), solid(), BITS);
+	const bits = new THREE.InstancedMesh(
+		new THREE.BoxGeometry(0.28, 0.06, 0.16),
+		bridge.lampLit(new THREE.MeshStandardMaterial({ roughness: 0.6 })),
+		BITS
+	);
 	// Turned over about the middle, not the wheels
 	fallen.rotation.order = person.rotation.order = 'YXZ';
 	bits.frustumCulled = false;
@@ -274,8 +243,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
 			return [x, deckY(x) + 0.1 + height, -way * out] as const;
 		};
-		bikes.getColorAt(now.rider, fallen.material.color);
-		person.material.color.copy(fallen.material.color);
+		fallen.material.color.copy(bikeColours[now.rider]!);
 		for (const [mesh, one] of [
 			[fallen, now.bike],
 			[person, now.person]
@@ -326,10 +294,8 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 	// The racers, each round and round its fast lane, gone for a while between passes
 	const racerShape = SHAPES[0]!;
 	const racers = new THREE.InstancedMesh(
-		kinds.get(racerShape)!.geometry,
-		bridge.lampLit(
-			new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.4, vertexColors: true })
-		),
+		kinds.get(racerShape)!.model.near,
+		skinOf(kinds.get(racerShape)!.model),
 		RACERS.length
 	);
 	RACERS.forEach((racer, i) => racers.setColorAt(i, new THREE.Color(racer.colour)));
@@ -401,11 +367,12 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		look(id: number, tint: THREE.Color) {
 			const car = id < CARS;
 			const j = car ? id : id - CARS;
-			if (car) meshOf(j).getColorAt(nth[j]!, tint);
-			else bikes.getColorAt(j, tint);
+			const model = car ? kinds.get(shapes[j]!)!.model : bike;
+			tint.copy((car ? colours : bikeColours)[j]!);
 			return {
 				car,
-				geometry: car ? meshOf(j).geometry : bikeGeometry,
+				geometry: model.near,
+				skin: model.skin,
 				length: car ? shapes[j]!.length : 2,
 				way: car ? LANES[Math.floor(j / PER_LANE)]!.way : riders[j]!.way
 			};

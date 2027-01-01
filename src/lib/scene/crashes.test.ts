@@ -21,7 +21,7 @@ test.each([12, 22])(
 		let t = 0;
 		let count = 0;
 		let was = crashes.current();
-		let helped = 0;
+		const helped: number[] = [];
 		let closest = Infinity;
 		let moved = 0;
 		let at = 0;
@@ -42,16 +42,21 @@ test.each([12, 22])(
 				if (now.since > 3 && next !== undefined)
 					closest = Math.min(closest, at - jam.travelled[next]!);
 			}
-			if (now && now.since > 11) {
-				const there = now.helpers.filter((j) => riding.riders[j]!.pace < 0.1).length;
-				helped = Math.max(helped, there);
+			// Who's there by the time the motorcycle's pushed to the side
+			if (now && now.since > 12 && helped.length < count) {
+				helped.push(
+					now.helpers.filter((j) => {
+						const { along, out, pace } = riding.riders[j]!;
+						return pace < 0.1 && out > 10 && now.bike.along - along < 14;
+					}).length
+				);
 			}
 			was = now;
 		}
 		expect(count).toBeGreaterThanOrEqual(2);
 		expect(moved).toBe(0);
 		expect(closest).toBeGreaterThan(4);
-		expect(helped).toBeGreaterThan(0);
+		expect(Math.max(...helped)).toBeGreaterThan(1);
 		if (!was) expect(stopped.size).toBe(0);
 	},
 	20_000

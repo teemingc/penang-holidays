@@ -1,4 +1,4 @@
-import { shapeOf } from './fleet.js';
+import { isHeavy, shapeOf } from './fleet.js';
 import type { Jam } from './jam.js';
 import { CARS, TRAFFIC_EAST, hash } from './layout.js';
 import { SHOULDER, type Riders } from './riders.js';
@@ -7,11 +7,11 @@ import { SHOULDER, type Riders } from './riders.js';
 const LANDED = 1.3;
 const UP = 4;
 /** The motorcycle stood up, and pushed over to the shoulder */
-const PUSHED: [number, number] = [9, 12];
+const PUSHED: [number, number] = [10, 13];
 /** The car drives on */
-const DRIVES_ON = 13;
+const DRIVES_ON = 14;
 /** Everyone's away again */
-const OVER = 17;
+const OVER = 20;
 // How long until the next
 const QUIET: [number, number] = [25, 70];
 // The stretch of the bridge where one can be made out, on the side nearer the viewer
@@ -69,6 +69,7 @@ export function createCrashes(
 			if (rider.way > 0 || x < SEEN[0] || x > SEEN[1]) continue;
 			const queue = jam.queues[5]!;
 			for (const [q, car] of queue.entries()) {
+				if (isHeavy(shapeOf(car))) continue;
 				const room = rider.along - jam.travelled[car]! - half[car]!;
 				if (room < -0.5 || room > 2.5 || Math.abs(rider.out - Math.abs(jam.across[car]!)) > 1)
 					continue;
@@ -87,9 +88,15 @@ export function createCrashes(
 			.map((other, j) => ({ other, j, behind: rider.along - other.along }))
 			.filter(
 				({ other, j, behind }) =>
-					j !== i && !other.away && other.way === rider.way && behind > 15 && behind < 160
+					j !== i &&
+					!other.away &&
+					other.way === rider.way && // Near enough to get there, and with room to stop
+					behind > 6 + other.pace ** 2 / 14 &&
+					behind < 90 + other.pace * 5
 			)
-			.sort((a, b) => a.behind - b.behind)
+			// The nearest, and sooner those who needn't cross a lane to get there
+			.map(({ other, j, behind }) => ({ j, far: behind + (SHOULDER - other.line) * 30 }))
+			.sort((a, b) => a.far - b.far)
 			.slice(0, HELPERS)
 			.map(({ j }) => j);
 		rider.held = true;

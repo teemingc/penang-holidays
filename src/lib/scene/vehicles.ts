@@ -12,6 +12,7 @@ import {
 	deckY,
 	overDeck
 } from './layout.js';
+import { skinned } from './models.js';
 import type { Sea } from './sea.js';
 import type { Smoke } from './smoke.js';
 import type { Traffic } from './traffic.js';
@@ -84,18 +85,20 @@ export function createVehicles({
 	// Its model, its paint and its lights
 	function model(id: number) {
 		const tint = new THREE.Color();
-		const { car, geometry, length, way } = traffic.look(id, tint);
+		const { car, geometry, skin, length, way } = traffic.look(id, tint);
 		const lamps = palette().lamps;
 		const mesh = new THREE.Mesh(
 			geometry,
-			bridge.lampLit(
-				new THREE.MeshStandardMaterial({
-					color: tint,
-					vertexColors: true,
-					roughness: 0.4,
-					metalness: 0.1,
-					clippingPlanes: waterline
-				})
+			skinned(
+				bridge.lampLit(
+					new THREE.MeshStandardMaterial({
+						color: tint,
+						map: skin,
+						roughness: 0.4,
+						metalness: 0.1,
+						clippingPlanes: waterline
+					})
+				)
 			)
 		);
 		// Its lights, and a faint glow of its own, so it can be followed after dark

@@ -9,8 +9,8 @@ const LINES = [3.9, 7.3, 10.7];
 export const SHOULDER = 2;
 /** Half a motorcycle's length */
 const HALF = 1;
-/** How near the middle of a car or another motorcycle one can pass, side to side */
-const BESIDE_CAR = 1.25;
+/** How near the side of a car, or the middle of another motorcycle, one can pass */
+const BESIDE_CAR = 0.38;
 const BESIDE_BIKE = 0.8;
 const BRAKE = 9;
 
@@ -21,6 +21,7 @@ const BRAKE = 9;
  */
 export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 	const half = Float32Array.from({ length: CARS }, (_, n) => shapeOf(n).length / 2);
+	const side = Float32Array.from({ length: CARS }, (_, n) => shapeOf(n).width / 2);
 	const riders = Array.from({ length: BIKES }, (_, i) => ({
 		way: i % 2 ? 1 : -1,
 		/** How far along its way, and out from the median; how fast each is changing */
@@ -101,13 +102,15 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 					Math.min(rider.out, to) - across,
 					across - Math.max(rider.out, to)
 				);
-				if (beside < BESIDE_CAR) behind(off - half[n]! - HALF, speed[n]!);
-				else if (beside < 2.5) limit = Math.min(limit, speed[n]! + rider.nerve);
+				if (beside < side[n]! + BESIDE_CAR) behind(off - half[n]! - HALF, speed[n]!);
+				else if (beside < 2.5)
+					limit = Math.min(limit, speed[n]! + (rider.stop === null ? rider.nerve : 12));
 			}
 		}
 		// Making for the shoulder, and stopping there
 		if (rider.stop !== null) {
-			behind(rider.stop - rider.along, 0);
+			// Slowing, but still moving until it's across
+			behind(rider.stop - rider.along, rider.line === SHOULDER ? 0 : 6);
 			rider.towards = 1;
 			rider.weaves = rider.line === SHOULDER ? t + 1 : Math.min(rider.weaves, t);
 		}

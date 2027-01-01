@@ -14,6 +14,7 @@ import {
 	deckY,
 	seeded
 } from './layout.js';
+import { roadTexture } from './models.js';
 
 // Weathered concrete: a fine grain, blotches and stains, and streaks where the rain runs down
 function concreteTexture() {
@@ -137,7 +138,13 @@ export function createBridge(scene: THREE.Scene) {
 		map: weathered,
 		roughness: 1
 	});
-	const asphalt = lampLit(new THREE.MeshStandardMaterial({ color: 0x3b3e45, roughness: 0.95 }));
+	const ROAD = DECK_HALF * 2 - 1.2;
+	const asphalt = lampLit(
+		new THREE.MeshStandardMaterial({
+			map: roadTexture(ROAD, { edges: [-10.35, -0.6, 0.6, 10.35], lanes: [-7.3, -3.9, 3.9, 7.3] }),
+			roughness: 0.95
+		})
+	);
 
 	// The deck, in short straight lengths following its rise and fall
 	const deck: THREE.BufferGeometry[] = [];
@@ -154,7 +161,9 @@ export function createBridge(scene: THREE.Scene) {
 		for (const z of [-DECK_HALF + 0.3, DECK_HALF - 0.3]) {
 			deck.push(place(new THREE.BoxGeometry(length, 1.1, 0.5), 0.55).translate(0, 0, z));
 		}
-		road.push(place(new THREE.BoxGeometry(length, 0.1, DECK_HALF * 2 - 1.2), 0.05));
+		road.push(place(new THREE.BoxGeometry(length, 0.1, ROAD), 0.05));
+		// The barrier down the middle
+		deck.push(place(new THREE.BoxGeometry(length, 0.85, 0.3), 0.45));
 	}
 	scene.add(new THREE.Mesh(mergeGeometries(deck), concrete));
 	scene.add(new THREE.Mesh(mergeGeometries(road), asphalt));

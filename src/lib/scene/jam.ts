@@ -1,3 +1,4 @@
+import { isHeavy, shapeOf } from './fleet.js';
 import { CAR_GAP, CARS, LANES, PER_LANE, SPAN, hash } from './layout.js';
 
 // Into a gap, every driver drives as they do in Penang: most keep up with the car ahead;
@@ -20,6 +21,18 @@ type Driver = {
 };
 
 function driver(n: number): Driver {
+	// Lorries and buses, slow to get going and to stop
+	if (isHeavy(shapeOf(n)))
+		return {
+			top: 17 + hash(n, 1) * 4,
+			accel: 2.5,
+			brake: 6,
+			standing: 6.4,
+			headway: 0.7,
+			cut: [20, 14],
+			hog: false,
+			swerve: 1
+		};
 	const kind = hash(n, 0);
 	const r = hash(n, 1);
 	// Speeders
@@ -105,6 +118,21 @@ export function createJam(
 	const drivers = Array.from({ length: CARS }, (_, n) => driver(n));
 	// A little irregularity, so the queue doesn't look drawn with a ruler
 	const jitter = Array.from({ length: CARS }, (_, i) => Math.sin(i * 12.9898) * 1.2);
+	const heavy = Array.from({ length: CARS }, (_, n) => isHeavy(shapeOf(n)));
+	// The room each takes up beyond a car's, and how much of that there is ahead of it
+	const extra = Float32Array.from({ length: CARS }, (_, n) =>
+		heavy[n] ? shapeOf(n).length - 4.3 : 0
+	);
+	const pushed = new Float64Array(CARS);
+	/** What two in line need on top of what two cars would */
+	const apart = (a: number, b: number) => (extra[a]! + extra[b]!) / 2;
+	function push(lane: number[]) {
+		let sum = 0;
+		for (const n of lane) {
+			pushed[n] = sum + extra[n]! / 2;
+			sum += extra[n]!;
+		}
+	}
 	const travelled = new Float64Array(CARS);
 	const pace = new Float32Array(CARS);
 	const slot = new Float64Array(CARS);
@@ -128,19 +156,23 @@ export function createJam(
 	const placed = (n: number, l: number, t: number) =>
 		front[l]! +
 		progress[l]! -
-		slot[n]! * gap +
+		slot[n]! * gap -
+		pushed[n]! +
 		jitter[n]! +
 		jammed * lurch(t + l * 1.7 - slot[n]! * 0.12);
-	queues.forEach((lane, l) =>
+	queues.forEach((lane, l) => {
+		push(lane);
 		lane.forEach((n, q) => {
 			slot[n] = q;
 			travelled[n] = placed(n, l, 0);
-		})
-	);
+		});
+	});
 	let last = 0;
 
-	// The shortest lane going the same way as lane l
-	function shortest(l: number) {
+	// The shortest lane going the same way as lane l, or for a lorry or a bus, the left one it's
+	// always in
+	function shortest(l: number, n: number) {
+		if (heavy[n]) return Math.floor(n / PER_LANE);
 		let best = l;
 		LANES.forEach((lane, m) => {
 			if (lane.way === LANES[l]!.way && queues[m]!.length < queues[best]!.length) best = m;
@@ -156,7 +188,7 @@ export function createJam(
 		slot[n] = last === undefined ? 0 : slot[last]! + 1;
 		laneOf[n] = l;
 		across[n] = LANES[l]!.z;
-		const behind = last === undefined ? 0 : travelled[last]! - CAR_GAP;
+		const behind = last === undefined ? 0 : travelled[last]! - CAR_GAP - apart(last, n);
 		travelled[n] = Math.min(0, behind);
 		pace[n] = drivers[n]!.top;
 		lane.push(n);
@@ -174,11 +206,11 @@ export function createJam(
 		const driver = drivers[n]!;
 		const lane = queues[l]!;
 		const leader = lane[q - 1];
-		if (t - changed[n]! < 2) return false;
+		if (heavy[n] || t - changed[n]! < 2) return false;
 		const inside = (m: number) => Math.abs(LANES[m]!.z) < Math.abs(LANES[l]!.z);
 		if (!driver.hog) {
 			if (leader === undefined || pace[leader]! > driver.top * 0.75) return false;
-			const room = travelled[leader]! - travelled[n]!;
+			const room = travelled[leader]! - travelled[n]! - apart(leader, n);
 			if (room > driver.standing + 8 + pace[n]! * 0.6) return false;
 		}
 		const sides = [l - 1, l + 1].filter(
@@ -192,8 +224,10 @@ export function createJam(
 			while (i < other.length && travelled[other[i]!]! >= travelled[n]!) i++;
 			const before = other[i - 1];
 			const after = other[i];
-			if (before !== undefined && travelled[before]! - travelled[n]! < ahead) continue;
-			if (after !== undefined && travelled[n]! - travelled[after]! < behind) continue;
+			if (before !== undefined && travelled[before]! - travelled[n]! - apart(before, n) < ahead)
+				continue;
+			if (after !== undefined && travelled[n]! - travelled[after]! - apart(after, n) < behind)
+				continue;
 			// Well clear of a crash, which is just in front of the car that's stopped
 			if (after !== undefined && stopped.has(after) && travelled[n]! - travelled[after]! < 14)
 				continue;
@@ -238,13 +272,13 @@ export function createJam(
 			while (lane.length && travelled[lane[0]!]! >= SPAN) {
 				const n = lane.shift()!;
 				renumber(lane, 0);
-				progress[l]! -= gap;
-				rejoin(n, shortest(l));
+				progress[l]! -= gap + extra[n]!;
+				rejoin(n, shortest(l, n));
 			}
 		});
 		for (let n = 0; n < CARS; n++) {
 			if (!queued[n] && !taken.has(n) && !parked.has(n)) {
-				rejoin(n, shortest(Math.floor(n / PER_LANE)));
+				rejoin(n, shortest(Math.floor(n / PER_LANE), n));
 			}
 		}
 		const moving: number[] = [];
@@ -262,6 +296,7 @@ export function createJam(
 				lane[p] = n;
 				renumber(lane, p);
 			}
+			push(lane);
 			// Behind someone who's stopped, whatever place the jam would have them in
 			let blocked = false;
 			lane.forEach((n, q) => {
@@ -274,7 +309,7 @@ export function createJam(
 				// Up with the jam, or driving on to catch it up, held back by whoever's ahead
 				let target = placed(n, l, t);
 				if (blocked) {
-					const behind = travelled[lane[q - 1]!]! - driver.standing;
+					const behind = travelled[lane[q - 1]!]! - driver.standing - apart(lane[q - 1]!, n);
 					if (behind < target) target = Math.max(travelled[n]!, behind);
 					else blocked = false;
 				}
@@ -296,7 +331,8 @@ export function createJam(
 				let room = left;
 				let limit = Infinity;
 				if (leader !== undefined) {
-					const gap = travelled[leader]! - travelled[n]! - driver.standing - headway * pace[n]!;
+					const standing = driver.standing + apart(leader, n);
+					const gap = travelled[leader]! - travelled[n]! - standing - headway * pace[n]!;
 					room = Math.min(room, Math.max(0, gap));
 					limit = Math.sqrt(2 * driver.brake * Math.max(0, gap)) + pace[leader]!;
 				}
