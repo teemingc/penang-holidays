@@ -59,6 +59,9 @@ const RACERS = [
 	{ lane: 3, speed: 68, colour: '#f4f4f2', from: 0 }
 ];
 
+// The stretch of the bridge near enough to hear anyone
+const HEARD: [number, number] = [-130, 190];
+
 // Where a vehicle's too far off for its wheels to be made out, and a simpler model will do
 const FAR = 200;
 
@@ -329,8 +332,37 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		heads.needsUpdate = tails.needsUpdate = true;
 	}
 
+	/** The cars with something to honk about: cut up by a motorcycle, or stuck behind a crash */
+	function annoyed() {
+		const cars = new Set<number>();
+		const heard = (x: number) => x > HEARD[0] && x < HEARD[1];
+		const now = crashes.current();
+		if (now) {
+			const queue = jam.queues.find((lane) => lane.includes(now.car)) ?? [];
+			for (const n of queue.slice(queue.indexOf(now.car), queue.indexOf(now.car) + 8)) {
+				if (heard(spots[n * 3]!)) cars.add(n);
+			}
+		}
+		riders.forEach((rider, i) => {
+			if (missing(i) || rider.held || Math.abs(rider.drift) < 0.5) return;
+			if (!heard(spots[(CARS + i) * 3]!)) return;
+			LANES.forEach((lane, l) => {
+				if (lane.way !== rider.way) return;
+				for (const n of jam.queues[l]!) {
+					const room = rider.along - jam.travelled[n]! - shapes[n]!.length / 2;
+					const beside = Math.abs(rider.out - Math.abs(jam.across[n]!));
+					if (room > -1 && room < 6 && beside < 2) cars.add(n);
+				}
+			});
+		});
+		return [...cars];
+	}
+
 	return {
 		taken,
+		annoyed,
+		/** The crash being cleared up, if there is one */
+		crash: crashes.current,
 		/** Where each vehicle is, as x, y, z one after another, by its number */
 		spots,
 

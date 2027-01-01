@@ -23,6 +23,7 @@
 	import { createInput } from './scene/input.js';
 	import { SKY_LAYER, createMist } from './scene/mist.js';
 	import { createSea } from './scene/sea.js';
+	import { createShouts } from './scene/shouts.js';
 	import { createSmoke } from './scene/smoke.js';
 	import { createTraffic } from './scene/traffic.js';
 	import { createVehicles } from './scene/vehicles.js';
@@ -224,6 +225,7 @@
 			reduced,
 			above: () => above
 		});
+		const shouts = createShouts(scene, camera, host, traffic);
 		const input = createInput(host, camera, traffic, vehicles);
 		handle = input;
 		throwOne = input.throwOne;
@@ -444,6 +446,7 @@
 			lapse += (hurry - lapse) * (1 - Math.exp(-dt * 6));
 			if (!reducedMotion) clock += dt * lapse;
 			traffic.update(clock);
+			if (!reducedMotion) shouts.update(dt);
 			effects.update(dt);
 			vehicles.update(dt, now / 1000);
 			smoke?.settle(dt);
@@ -479,6 +482,7 @@
 			observer.disconnect();
 			sight.disconnect();
 			input.dispose();
+			shouts.dispose();
 			renderer.dispose();
 			mist.dispose();
 			sea.dispose();
