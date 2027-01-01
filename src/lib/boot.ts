@@ -6,37 +6,12 @@
 
 import { paintSky, tint } from './backdrop.js';
 import { until } from './languages.js';
+import { hidePast } from './past.js';
 import { now, penangDate, sunAt } from './sky.js';
 
 const date = now();
 
-// The holidays gone by this year are struck through from the first paint, and those of the
-// months before this one hidden until they're asked for: every day before today, as whole
-// months and then days of this one. See the almanac in src/routes/+page.svelte
-{
-	const [year, month, day] = penangDate(date).split('-');
-	// and last year, for a page built in it
-	const before = [`[data-date^="${Number(year) - 1}-"]`];
-	const two = (n: number) => String(n).padStart(2, '0');
-	for (let m = 1; m < Number(month); m++) before.push(`[data-date^="${year}-${two(m)}"]`);
-	const gone = [...before];
-	for (let d = 1; d < Number(day); d++) gone.push(`[data-date="${year}-${month}-${two(d)}"]`);
-	const past = `:is(${gone.join()})`;
-	const earlier = `.month:is(${before.join()})`;
-	// The next one leads: still to come, when the one before it, if there is one, is gone
-	const afterPast = past.replaceAll('data-date', 'data-after');
-	const style = document.createElement('style');
-	style.textContent = `
-		.months:not(.all) ${earlier} li${past},
-		.months:not(.all) ${earlier}:not(:has(li:not(${past}))) { display: none }
-		.almanac .months li${past}, .almanac li${past} .when { color: var(--ink-faint) }
-		.almanac li${past} :is(.name, .name a) { text-decoration: line-through 1px }
-		.leads:not(:has([data-date]:not(${past}))) .over { display: block }
-		.almanac:has(${earlier} li${past}) .earlier { display: block }
-		.lead[data-date]:not(${past}):is(:not([data-after]), ${afterPast}) { display: block }
-	`;
-	document.head.append(style);
-}
+hidePast(penangDate(date));
 
 // How long till the one that leads, for the page's styles to show until its scripts say it
 window.countDown = () => {

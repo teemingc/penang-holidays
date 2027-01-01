@@ -5,7 +5,14 @@ import { translate } from '../src/lib/names.ts';
 import { SCHOOL_SOURCE_URL, SOURCE_URL, schoolSourceUrls } from '../src/lib/source.ts';
 import { toCsv } from './csv.ts';
 import { parseHolidayPage } from './parse.ts';
-import { hasFestivalDays, readCalendar, readImage, schoolHolidays } from './school.ts';
+import {
+	hasFestivalDays,
+	holidaysByHand,
+	joinDays,
+	readCalendar,
+	readImage,
+	schoolHolidays
+} from './school.ts';
 
 const DATA_DIR = new URL('../data/', import.meta.url);
 
@@ -17,7 +24,7 @@ const requested = process.argv.slice(2).map(Number);
 
 let published;
 try {
-	published = parseHolidayPage(await (await fetchSource(SOURCE_URL)).text());
+	published = parseHolidayPage(new TextDecoder().decode((await fetchSource(SOURCE_URL)).body));
 	if (published.length === 0) throw new Error('it lists no years');
 } catch (error) {
 	throw new Error(
@@ -39,7 +46,21 @@ const years: YearHolidays[] = [];
 
 for (const wantedYear of wanted) {
 	const year = published.find((y) => y.year === wantedYear) ?? { year: wantedYear, holidays: [] };
-	const school = await scrapeSchoolHolidays(year.year);
+	const saved = await savedHolidays(year.year);
+	const school = await scrapeSchoolHolidays(
+		year.year,
+		saved.filter((h) => h.type === 'school')
+	);
+
+	// a year the state's page has stopped listing keeps the public holidays it has
+	if (year.holidays.length === 0) {
+		year.holidays = saved.filter((h) => h.type !== 'school');
+		if (year.holidays.length) {
+			console.log(
+				`::warning::${SOURCE_URL} doesn't list ${year.year}, so it keeps the public holidays it has`
+			);
+		}
+	}
 
 	if (year.holidays.length === 0) {
 		if (school.length === 0) {
@@ -72,7 +93,7 @@ for (const wantedYear of wanted) {
 	);
 }
 
-// the data is still written without them, the tests fail until they are added
+// the data is still written and pushed without them, but CI fails until they are added
 const untranslated = new Set(
 	years
 		.flatMap((y) => y.holidays.map((h) => h.name))
@@ -82,20 +103,26 @@ for (const name of untranslated) {
 	report(`No English or Chinese name for "${name}": add them to src/lib/names.ts`);
 }
 
-/**
- * The year's school holidays from the ministry's calendars, or when they can't be had, or the
- * year has gone by, the ones already in the year's file
- */
-async function scrapeSchoolHolidays(year: number): Promise<Holiday[]> {
-	// a year gone by is over and done with, so its calendars are only fetched when it's asked for
-	const settled = year < new Date().getFullYear() && !requested.includes(year);
+/** The holidays already in the year's file */
+async function savedHolidays(year: number): Promise<Holiday[]> {
 	const file = await readFile(new URL(`${year}.json`, DATA_DIR), 'utf8').catch(() => null);
-	const holidays = file ? (JSON.parse(file) as YearHolidays).holidays : [];
-	const existing = holidays.filter((h) => h.type === 'school');
+	return file ? (JSON.parse(file) as YearHolidays).holidays : [];
+}
+
+/**
+ * The year's school holidays from the ministry's calendars, or the existing ones when the year
+ * has gone by. When the calendars can't be had, the days since added by hand join the existing
+ */
+async function scrapeSchoolHolidays(year: number, existing: Holiday[]): Promise<Holiday[]> {
+	// a year gone by is over and done with, so its calendars are only fetched when it's asked for
+	if (year < new Date().getFullYear() && !requested.includes(year)) return existing;
 	// a press release can add a festival's days before the calendar is in, so those don't count
 	const hasCalendar = existing.some((h) => !h.name.startsWith('Cuti Perayaan'));
 
-	return (settled ? null : await readSchoolCalendars(year, hasCalendar)) ?? existing;
+	return (
+		(await readSchoolCalendars(year, hasCalendar)) ??
+		joinDays([...existing, ...holidaysByHand(year)])
+	);
 }
 
 /**
@@ -147,17 +174,16 @@ async function readSchoolCalendars(year: number, hasCalendar: boolean): Promise<
 
 /** A calendar's pages: a PDF, or a picture of one page */
 async function fetchCalendar(url: string): Promise<string[]> {
-	const response = await fetchSource(url);
-	const type = response.headers.get('content-type') ?? '';
-	const file = new Uint8Array(await response.arrayBuffer());
+	const { type, body: file } = await fetchSource(url);
 
 	if (type.includes('pdf')) return readCalendar(file);
 	if (/^image\/(?:png|jpeg)/.test(type)) return [await readImage(file)];
 	throw new Error(`it sent ${type || 'no content type'}, not a calendar`);
 }
 
-// The portal is slow and drops connections now and then, so retry a few times
-async function fetchSource(url: string, attempts = 4): Promise<Response> {
+// The portal is slow and drops connections now and then, even partway through the body, so retry
+// a few times
+async function fetchSource(url: string, attempts = 4): Promise<{ type: string; body: Uint8Array }> {
 	for (let attempt = 1; ; attempt++) {
 		try {
 			const response = await fetch(url, {
@@ -170,7 +196,10 @@ async function fetchSource(url: string, attempts = 4): Promise<Response> {
 				throw new Error(`${url} responded with HTTP ${response.status}`);
 			}
 
-			return response;
+			return {
+				type: response.headers.get('content-type') ?? '',
+				body: new Uint8Array(await response.arrayBuffer())
+			};
 		} catch (error) {
 			if (attempt >= attempts) throw error;
 

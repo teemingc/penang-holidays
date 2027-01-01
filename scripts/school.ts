@@ -216,14 +216,18 @@ export function schoolHolidays(calendars: string[][], year: number): Holiday[] {
 			throw new Error(`The ${year} calendar has no ${missing.join(', ')} for Pulau Pinang`);
 		}
 	}
-	const added = press.map(({ date, name }) => ({ date, name }));
 
-	return joinDays(
-		[...breaks, ...(BY_HAND[year] ?? []), ...added]
-			.filter((holiday) => holiday.date.startsWith(`${year}-`))
-			.map((holiday) => ({ ...holiday, type: 'school' as const, tentative: false }))
-	);
+	return joinDays([...inYear(breaks, year), ...holidaysByHand(year)]);
 }
+
+/** The year's school holidays that were copied by hand, or added in a press release */
+export const holidaysByHand = (year: number): Holiday[] =>
+	inYear([...(BY_HAND[year] ?? []), ...press.map(({ date, name }) => ({ date, name }))], year);
+
+const inYear = (holidays: ByHand[], year: number): Holiday[] =>
+	holidays
+		.filter((holiday) => holiday.date.startsWith(`${year}-`))
+		.map((holiday) => ({ ...holiday, type: 'school', tentative: false }));
 
 // The breaks in each year's calendar, from 2026, when a school year became a calendar year
 const YEAR_BREAKS = [

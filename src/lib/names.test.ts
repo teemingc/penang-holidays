@@ -4,9 +4,14 @@ import { translate } from './names.ts';
 
 const names = new Set(years.flatMap((y) => y.holidays.map((h) => h.name)));
 
-test.each(['en', 'zh'] as const)('every holiday in data/ has a name in %s', (language) => {
-	expect([...names].filter((name) => !translate(name, language))).toEqual([]);
-});
+// The scrape reports a name without one itself, and still pushes the rest
+const scraping = Boolean(process.env.SCRAPING);
+test.skipIf(scraping).each(['en', 'zh'] as const)(
+	'every holiday in data/ has a name in %s',
+	(language) => {
+		expect([...names].filter((name) => !translate(name, language))).toEqual([]);
+	}
+);
 
 test('names New Year by the year it starts', () => {
 	expect(translate('Tahun Baru 2027', 'en')).toBe("New Year's Day");

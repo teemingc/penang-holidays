@@ -48,6 +48,12 @@ const DAYS_PATTERN = new RegExp(
 	'gi'
 );
 
+// What's left of days DAYS_PATTERN can't read, once those it can are a #: 16 Mac, or hingga #
+const UNREAD_PATTERN = new RegExp(
+	`\\d\\s+(?:${MONTHS.join('|')})\\b|(?:hingga|sampai|[-–—])\\s*(?:\\p{L}+,?\\s*)?#`,
+	'iu'
+);
+
 export interface Release {
 	title: string;
 	url: string;
@@ -101,7 +107,8 @@ export function parseReleasePage(html: string, url: string): string {
  * Only the wording the ministry has used so far is read: a sentence about cuti that gives its
  * days to every school (semua sekolah, seluruh negara), or to the groups of states by name,
  * where Penang's are the days after Kumpulan B. Anything else is an error rather than a guess:
- * days for some states only (sahaja, kecuali), no days at all, or no one festival.
+ * days for some states only (sahaja, kecuali), a run of days (hingga), classes that make up for
+ * them (ganti), no days at all, or no one festival.
  */
 export function parseRelease(text: string): { name: string; dates: string[] } {
 	const prose = text.replace(/\s+/g, ' ');
@@ -122,6 +129,10 @@ export function parseRelease(text: string): { name: string; dates: string[] } {
 			throw new Error(`Days for some states only, in "${sentence}"`);
 		}
 
+		if (/ganti/i.test(sentence)) {
+			throw new Error(`Could not tell days off from replacement classes in "${sentence}"`);
+		}
+
 		// by group, the sentence is cut at each group's name and Penang's part is what follows Kumpulan B
 		const parts = sentence.split(/(?=Kumpulan [AB]\b)/);
 		const everyone = parts.length === 1 && /semua sekolah|seluruh negara/i.test(sentence);
@@ -139,6 +150,10 @@ export function parseRelease(text: string): { name: string; dates: string[] } {
 
 // checks the weekdays when there's one for each day, so a mistyped date fails loudly
 function parseDays(text: string): string[] {
+	// a date cut short, or the end of a run of days, or its days would be left out unnoticed
+	const [unread] = text.replace(DAYS_PATTERN, '#').match(UNREAD_PATTERN) ?? [];
+	if (unread) throw new Error(`Could not read all the days in "${text.trim()}"`);
+
 	return [...text.matchAll(DAYS_PATTERN)].flatMap(([match, days, month, year, weekdays]) => {
 		const monthIndex = MONTHS.indexOf(month!.toLowerCase());
 		const named = weekdays

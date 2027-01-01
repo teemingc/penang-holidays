@@ -25,6 +25,7 @@
 	import { TAGS, until } from '#lib/languages.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
+	import { hidePast } from '#lib/past.js';
 	import { SCHOOL_SOURCE_URL, SOURCE_URL } from '#lib/source.js';
 	import { currentYear, inksAcross, now, penangDate, sunAt } from '#lib/sky.js';
 
@@ -49,10 +50,14 @@
 	let picked = $state<number>();
 	// Today in Penang, once the page is open, to mark what's next and count the days till it
 	let today = $state<string>();
-	onMount(() => {
-		opened = currentYear(now(), data.years);
-		today = penangDate(now());
-	});
+	// Looked at again every minute, or a page left open past midnight stays on the day before
+	function turnDay() {
+		const date = penangDate(new Date());
+		if (date === today) return;
+		if (today) hidePast(date);
+		today = date;
+		opened = currentYear(new Date(), data.years);
+	}
 	const year = $derived(picked ?? opened ?? data.year);
 	// This year and any after it, to pick from: a year that's begun since the page was built
 	// leaves the last behind
@@ -338,8 +343,12 @@
 
 		// src/lib/boot.ts has painted the sky until now
 		window.skyWatch.disconnect();
+		turnDay();
 		update();
-		const timer = setInterval(update, 60_000);
+		const timer = setInterval(() => {
+			turnDay();
+			update();
+		}, 60_000);
 		const observer = new ResizeObserver(update);
 		observer.observe(document.body);
 		// and at once, when the sun's moved round the sky to another time of day
@@ -424,18 +433,24 @@
 	     through the title and the flag -->
 	<div class="plate">
 		<!-- three.js is most of the page's weight, so the scene loads after everything else -->
-		{#await import('#lib/Scene.svelte') then { default: Scene }}
-			<Scene
-				reducedMotion={reducedMotion.current}
-				header={masthead}
-				{pane}
-				onready={() => (ready = true)}
-				onsky={(colourAt) => {
-					skyColour = colourAt;
-					inkBySection();
-				}}
-			/>
-		{/await}
+		<!-- Without WebGL the scene throws: uncaught, that's an error page instead of the holidays -->
+		<svelte:boundary>
+			{#await import('#lib/Scene.svelte') then { default: Scene }}
+				<Scene
+					reducedMotion={reducedMotion.current}
+					header={masthead}
+					{pane}
+					onready={() => (ready = true)}
+					onsky={(colourAt) => {
+						skyColour = colourAt;
+						inkBySection();
+					}}
+				/>
+			{:catch}
+				<!-- It couldn't be loaded: the still stays -->
+			{/await}
+			{#snippet failed()}{/snippet}
+		</svelte:boundary>
 		<!-- A still of the scene at each time of day, shown until three.js has loaded and drawn it -->
 		<div
 			class={['still', { ready }]}

@@ -106,6 +106,8 @@ export function createInput(
 	const skim = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1);
 	const target = new THREE.Vector3();
 	let held: Loose | null = null;
+	// The pointer carrying or sweeping: a second finger would leave what the first holds in mid-air
+	let active: number | null = null;
 	let moved = 0;
 	let swing: { at: number; p: THREE.Vector3 }[] = [];
 
@@ -181,17 +183,33 @@ export function createInput(
 	// Not passive, to hold the page still; Svelte adds touch listeners as passive
 	host.addEventListener('touchstart', touchstart, { passive: false });
 
+	function letGo() {
+		active = null;
+		sweeping = false;
+		if (!held) return;
+		// Held still before letting go: it drops rather than flies
+		if (performance.now() - moved > 120) held.velocity.set(0, 0, 0);
+		vehicles.release(held);
+		held = null;
+		host.style.cursor = '';
+	}
+
 	return {
 		down(event: PointerEvent) {
+			if (active !== null && event.pointerId !== active) return;
+			// Pressed again without having been let go, as a context menu keeps that from the page
+			letGo();
 			const id = nearest(event);
 			if (id === null) {
 				if (event.pointerType === 'mouse' && event.button !== 0) return;
+				active = event.pointerId;
 				sweeping = true;
 				sweep = [{ at: performance.now(), x: event.clientX, y: event.clientY }];
 				host.setPointerCapture(event.pointerId);
 				return;
 			}
 			event.preventDefault();
+			active = event.pointerId;
 			held = vehicles.lift(id);
 			// Carried along and above its own line across the bridge, so it can be dropped back
 			// on the deck, or flung between a pylon's posts
@@ -205,6 +223,7 @@ export function createInput(
 		},
 
 		move(event: PointerEvent) {
+			if (active !== null && event.pointerId !== active) return;
 			if (sweeping) {
 				swipe(event);
 				return;
@@ -236,14 +255,8 @@ export function createInput(
 			swipe(event, onBridge(event) ? RAM : Infinity);
 		},
 
-		up() {
-			sweeping = false;
-			if (!held) return;
-			// Held still before letting go: it drops rather than flies
-			if (performance.now() - moved > 120) held.velocity.set(0, 0, 0);
-			vehicles.release(held);
-			held = null;
-			host.style.cursor = '';
+		up(event: PointerEvent) {
+			if (event.pointerId === active) letGo();
 		},
 
 		// From the keyboard: a car from the middle of the view, over the railing towards you

@@ -47,6 +47,9 @@ jobs:
           YEARS: ${{ inputs.years }}
           PROBLEMS_FILE: ${{ runner.temp }}/problems.md
       - run: pnpm test
+        env:
+          # a name without a translation is reported by the scrape, and doesn't stop the push
+          SCRAPING: true
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

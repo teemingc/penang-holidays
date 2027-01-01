@@ -86,6 +86,22 @@ test('rejects what it cannot be sure of', () => {
 		['Cuti Aidilfitri pada 18 Mac 2026 (Rabu) bagi Sarawak sahaja.', /some states only/],
 		['Cuti Aidilfitri pada 18 Mac 2026 (Rabu) diumumkan.', /Could not tell who/],
 		['Cuti Aidilfitri pada 18 Mac 2026 (Khamis) kepada semua sekolah.', /is a rabu, not a khamis/],
+		[
+			'Cuti tambahan Aidilfitri untuk semua sekolah dari 16 hingga 18 Mac 2026.',
+			/Could not read all the days/
+		],
+		[
+			'Cuti tambahan Deepavali untuk semua sekolah mulai 30 Oktober 2026 (Jumaat) hingga 2 November 2026.',
+			/Could not read all the days/
+		],
+		[
+			'Cuti tambahan Aidilfitri untuk semua sekolah pada 16 Mac dan 18 Mac 2026.',
+			/Could not read all the days/
+		],
+		[
+			'Cuti tambahan Deepavali untuk semua sekolah pada 9 November 2026 dan penggantian kelas pada 14 November 2026.',
+			/replacement classes/
+		],
 		['Cuti Aidilfitri akan diumumkan kepada semua sekolah.', /no days off school/]
 	];
 	for (const [release, error] of cases) expect(() => parseRelease(release)).toThrow(error);

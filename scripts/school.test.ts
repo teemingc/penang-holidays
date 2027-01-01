@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
 	cleanScanText,
 	hasFestivalDays,
+	holidaysByHand,
 	joinDays,
 	parseSchoolCalendar,
 	readCalendar,
@@ -78,6 +79,14 @@ test('keeps the holidays that start in the year, with the ones copied by hand', 
 test('joins a day added in a press release to the days it runs on from', () => {
 	const aidilfitri = schoolHolidays([year], 2026).find((h) => h.name.includes('Aidilfitri'));
 	expect([aidilfitri?.date, aidilfitri?.endDate]).toEqual(['2026-03-18', '2026-03-20']);
+});
+
+test('leaves holidays already saved as they are when the ones added by hand join them', () => {
+	const saved = schoolHolidays([year], 2026);
+	expect(joinDays([...saved, ...holidaysByHand(2026)])).toEqual(saved);
+
+	const before = saved.filter((h) => !h.name.includes('Aidilfitri'));
+	expect(joinDays([...before, ...holidaysByHand(2026)])).toEqual(saved);
 });
 
 test('joins holidays of one name that run on, and no others', () => {

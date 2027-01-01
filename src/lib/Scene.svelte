@@ -56,7 +56,11 @@
 	// Throws a car off the bridge, for the keyboard; set up with the scene
 	let throwOne = () => {};
 	// Picks up, drags and lets go of a vehicle, for a pointer; set up with the scene
-	let handle: { down(event: PointerEvent): void; move(event: PointerEvent): void; up(): void } = {
+	let handle: {
+		down(event: PointerEvent): void;
+		move(event: PointerEvent): void;
+		up(event: PointerEvent): void;
+	} = {
 		down() {},
 		move() {},
 		up() {}
@@ -504,8 +508,8 @@
 	onkeydown={keydown}
 	onpointerdown={(event) => handle.down(event)}
 	onpointermove={(event) => handle.move(event)}
-	onpointerup={() => handle.up()}
-	onpointercancel={() => handle.up()}
+	onpointerup={(event) => handle.up(event)}
+	onpointercancel={(event) => handle.up(event)}
 >
 	<canvas class="heaven" bind:this={heaven}></canvas>
 	<canvas class="heaven" bind:this={depths}></canvas>

@@ -1,11 +1,24 @@
 import { expect, test, vi } from 'vitest';
 import type { Holiday } from '#lib/holidays.js';
+import year2025 from './fixtures/2025.json';
+import year2026 from './fixtures/2026.json';
 import { GET as getYears } from './years/+server.ts';
 import { GET as getYear } from './[year]/+server.ts';
 import { GET as getMonth } from './[year]/[month]/+server.ts';
 
 // test caching as deployed since the dev server caches nothing
 vi.mock('$app/env', () => ({ dev: false }));
+
+// Years that stay as they are: with the ones in data/, a holiday the scrape adds or removes
+// fails these tests, which stops it pushing anything
+vi.mock('#lib/holidays.js', async (original) => {
+	const years = [year2025, year2026];
+	return {
+		...(await original<typeof import('#lib/holidays.js')>()),
+		years,
+		getYear: (param: string) => years.find((y) => String(y.year) === param)
+	};
+});
 
 // The handlers only read `params`, so a partial request event is enough
 type Event<T extends (...args: never[]) => unknown> = Parameters<T>[0];

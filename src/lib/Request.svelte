@@ -54,7 +54,6 @@
 	let view = $state<'docs' | 'response'>('docs');
 	let elapsed = $state(0);
 	let status = $state('');
-	let headers: [string, string][] = [];
 
 	// The headers worth showing, in this order
 	const SHOWN = [
@@ -158,14 +157,18 @@
 	}
 
 	async function send() {
-		if (stage === 'sending') return;
 		const id = ++run;
 		stage = 'sending';
+		// As they are now: a switch of language changes them before the response is in
+		const sent = { url: path, path: endpoint };
 		const started = performance.now();
-		const body = await fetch(path)
+		let took = 0;
+		let answer = '';
+		let headers: [string, string][] = [];
+		const body = await fetch(sent.url)
 			.then(async (res) => {
-				elapsed = Math.round(performance.now() - started);
-				status = `${res.status} ${res.statusText || (res.ok ? 'OK' : '')}`.trim();
+				took = Math.round(performance.now() - started);
+				answer = `${res.status} ${res.statusText || (res.ok ? 'OK' : '')}`.trim();
 				headers = pick((name) => res.headers.get(name));
 				const text = await res.text();
 				try {
@@ -175,14 +178,18 @@
 				}
 			})
 			.catch(() => {
-				elapsed = Math.round(performance.now() - started);
-				status = m.no_response();
+				took = Math.round(performance.now() - started);
+				answer = m.no_response();
 				headers = [];
 				return m.no_response_body();
 			});
+		// Another request has taken this one's place, or it's gone from the page
+		if (id !== run) return;
 		stage = 'done';
 		view = 'response';
-		await settle({ path: endpoint, body, status, time: `${elapsed} ms`, headers }, id);
+		elapsed = took;
+		status = answer;
+		await settle({ path: sent.path, body, status, time: `${elapsed} ms`, headers }, id);
 	}
 
 	function readDocs() {
@@ -198,13 +205,14 @@
 	// shorter page would jump when scrolled to the foot
 	const tallestTokens = tokenize(docs('en', 'en'));
 
-	// on a language switch the docs glitch into the new words, or a shown response is fetched again
+	// on a language switch the docs glitch into the new words, or a response shown or on its way
+	// is fetched again
 	// svelte-ignore state_referenced_locally
 	let named = language;
 	$effect(() => {
 		if (language === named) return;
 		named = language;
-		untrack(() => (view === 'docs' ? readDocs() : send()));
+		untrack(() => (view === 'docs' && stage !== 'sending' ? readDocs() : send()));
 	});
 </script>
 
