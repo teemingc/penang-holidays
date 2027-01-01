@@ -240,11 +240,13 @@ export function paletteAt(sun: Sun): Palette {
 /**
  * The water below the horizon, seen from above, on down the page under the type: the sea's
  * own colour with a little of the sky in it, and by day, with the sun up, mostly the pale sky
- * it reflects, so it's never the middling blue that neither light nor dark type can be read on
+ * it reflects, so it's never the middling blue that neither light nor dark type can be read on.
+ * While the horizon's still gold that's the violet sky above it: gold on blue water is grey
  */
 export function waterOf(palette: Palette, elevation: number): Rgb {
 	const day = smoothstep(radians(2), radians(10), elevation);
-	return mix(mix(palette.sea, palette.mid, 0.3), palette.horizon, 0.65 * day);
+	const sky = mix(palette.mid, palette.horizon, smoothstep(radians(8), radians(14), elevation));
+	return mix(mix(palette.sea, palette.mid, 0.3), sky, 0.65 * day);
 }
 
 // at dawn and dusk the low sky is too light for light type and too dark for dark

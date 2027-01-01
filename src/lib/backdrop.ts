@@ -59,7 +59,8 @@ export function paintSky(top: number[], palette: Palette, elevation: number) {
 	const below = scene * 0.4;
 	document.documentElement.style.backgroundImage = [
 		`linear-gradient(${[
-			at(glow, line - above * 1.6, 0),
+			// from no higher than the sky's own top: over the strip above, it would show an edge there
+			at(glow, Math.max(start, line - above * 1.6), 0),
 			at(glow, line - above * 0.7, 0.85 * glowing * 0.6),
 			at(glow, line, 0.85 * glowing),
 			at(glow, line + below * 0.7, 0.85 * glowing * 0.6),

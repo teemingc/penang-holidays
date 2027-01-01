@@ -114,6 +114,8 @@ const SKY = /* glsl */ `
 		if (off > 0.0 && ahead > 0.0) {
 			float path = exp(-pow((vUv.x - sunX) * wide / (scene * 0.06 + off * 0.12), 2.0));
 			path *= smoothstep(0.0, 12.0, off) * exp(-off / (scene * 0.6));
+			// gone by the foot of this canvas, where the one below it has no path to carry on
+			path *= 1.0 - smoothstep(0.5, 1.0, off / (height - line));
 			colour = mix(colour, mix(horizon, vec3(1.0, 0.86, 0.58), 0.5), path * ahead * warmth * 0.7);
 		}
 		colour += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
