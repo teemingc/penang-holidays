@@ -50,3 +50,15 @@ test.each([12, 21, 22])('cars thrown off at %i:00 drive back in from the end', (
 	expect([...popped]).toEqual([]);
 	expect(back.size).toBeGreaterThan(50);
 });
+
+test('the bridge fills up again after the small hours', () => {
+	const parked = new Set(Array.from({ length: CARS }, (_, n) => n));
+	const jam = createJam(new Set(), parked);
+	jam.busy(0);
+	let t = 0;
+	while (t < 30) jam.update((t += 1 / 10));
+	parked.clear();
+	jam.busy(1);
+	while (t < 400) jam.update((t += 1 / 10));
+	expect(jam.travelled.filter(inView).length).toBeGreaterThan(CARS * 0.85);
+});

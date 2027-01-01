@@ -142,14 +142,14 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 
 	// Driving in from before the near end, out of sight, behind everyone already in the lane.
 	// Never straight to where the jam would have it, which can be halfway along the bridge
-	function rejoin(n: number, l: number, t: number) {
+	function rejoin(n: number, l: number) {
 		const lane = queues[l]!;
 		const last = lane[lane.length - 1];
 		slot[n] = last === undefined ? 0 : slot[last]! + 1;
 		laneOf[n] = l;
 		across[n] = LANES[l]!.z;
 		const behind = last === undefined ? 0 : travelled[last]! - CAR_GAP;
-		travelled[n] = Math.min(0, behind, placed(n, l, t));
+		travelled[n] = Math.min(0, behind);
 		pace[n] = drivers[n]!.top;
 		lane.push(n);
 		queued[n] = 1;
@@ -208,6 +208,9 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 		jammed += (jam * jam * (3 - 2 * jam) - jammed) * ease;
 		LANES.forEach((_, l) => {
 			progress[l]! += dt * (jammed * CREEP + (1 - jammed) * laneSpeed(l));
+			// Only as far as the head of the queue leaving at the far end. An empty lane would go on
+			// without limit, and the next cars along would race after it and never form a jam
+			progress[l] = Math.min(progress[l]!, SPAN + gap - front[l]!);
 		});
 		queues.forEach((lane, l) => {
 			// Out of the queue when picked up, or off the road at this time of day, everyone
@@ -225,12 +228,12 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 				const n = lane.shift()!;
 				renumber(lane, 0);
 				progress[l]! -= gap;
-				rejoin(n, shortest(l), t);
+				rejoin(n, shortest(l));
 			}
 		});
 		for (let n = 0; n < CARS; n++) {
 			if (!queued[n] && !taken.has(n) && !parked.has(n)) {
-				rejoin(n, shortest(Math.floor(n / PER_LANE)), t);
+				rejoin(n, shortest(Math.floor(n / PER_LANE)));
 			}
 		}
 		const moving: number[] = [];
@@ -275,7 +278,8 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 					limit
 				);
 				travelled[n] = Math.min(travelled[n]! + Math.min(pace[n]! * dt, room), target);
-				moving.push(n);
+				// Still waiting to come onto the bridge, there's nobody to overtake
+				if (travelled[n]! > 0) moving.push(n);
 			});
 		});
 		// Then the overtaking, a car at a time

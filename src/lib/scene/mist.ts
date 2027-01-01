@@ -249,7 +249,7 @@ export function createMist(
 		water.fillStyle = `rgb(${r} ${g} ${b})`;
 		water.fillRect(0, 0, width, height);
 		const rows = Math.min(height, Math.ceil((FOOT * 1.6) / COARSE));
-		const band = water.getImageData(0, height - rows, width, rows);
+		const band = water.createImageData(width, rows);
 		for (let x = 0; x < width; x++) {
 			const p = (((x - width / 2) * COARSE) / 800) * 0.9 + 3.1;
 			const i = Math.floor(p);
@@ -257,7 +257,8 @@ export function createMist(
 			const swell = THREE.MathUtils.lerp(hash(i, 0), hash(i + 1, 0), along);
 			const edge = FOOT * 0.6 * THREE.MathUtils.smoothstep(swell, 0.15, 0.85);
 			for (let y = 0; y < rows; y++) {
-				band.data[(y * width + x) * 4 + 3] = 255 * misted((rows - y - 0.5) * COARSE - edge);
+				const left = misted((rows - y - 0.5) * COARSE - edge);
+				band.data.set([r!, g!, b!, 255 * left], (y * width + x) * 4);
 			}
 		}
 		water.putImageData(band, 0, height - rows);
