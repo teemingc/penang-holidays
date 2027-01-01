@@ -249,8 +249,14 @@ function greenhouse({ width, height, belt, glass: [back, rear, front, foot] }: S
 const block = ([x0, x1]: Point, [y0, y1]: Point, width: number) =>
 	new THREE.BoxGeometry(x1 - x0, y1 - y0, width).translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
 
-function wheel(radius: number, width: number, at: (u: number, v: number) => Point, size = SIZE) {
-	const disc = new THREE.CylinderGeometry(radius, radius, width, 14).rotateX(Math.PI / 2);
+function wheel(
+	radius: number,
+	width: number,
+	at: (u: number, v: number) => Point,
+	size = SIZE,
+	sides = 14
+) {
+	const disc = new THREE.CylinderGeometry(radius, radius, width, sides).rotateX(Math.PI / 2);
 	const flat = disc.toNonIndexed();
 	const p = flat.attributes.position as THREE.BufferAttribute;
 	const n = flat.attributes.normal as THREE.BufferAttribute;
@@ -604,10 +610,11 @@ export function motorcycleModel(): Model & {
 
 	const of = (name: Dab, geometry: THREE.BufferGeometry) => plain(geometry, dab(name), SMALL);
 	/** A limb or a tube from one point to another */
-	const limb = (name: Dab, from: Point3, to: Point3, [r0, r1]: Point, sides = 6) => {
+	const limb = (name: Dab, from: Point3, to: Point3, [r0, r1]: Point, sides = 5) => {
 		const a = new THREE.Vector3(...from);
 		const along = new THREE.Vector3(...to).sub(a);
-		const tube = new THREE.CylinderGeometry(r1, r0, along.length(), sides);
+		// Its ends are out of sight inside what it joins
+		const tube = new THREE.CylinderGeometry(r1, r0, along.length(), sides, 1, true);
 		const turn = new THREE.Quaternion().setFromUnitVectors(
 			new THREE.Vector3(0, 1, 0),
 			along.clone().normalize()
@@ -618,11 +625,11 @@ export function motorcycleModel(): Model & {
 		);
 	};
 	const ball = (name: Dab, [x, y, z]: Point3, r: number, [sx, sy, sz]: Point3 = [1, 1, 1]) =>
-		of(name, new THREE.SphereGeometry(r, 9, 6).scale(sx, sy, sz).translate(x, y, z));
+		of(name, new THREE.SphereGeometry(r, 7, 4).scale(sx, sy, sz).translate(x, y, z));
 	const both = (part: (z: 1 | -1) => THREE.BufferGeometry) => [part(1), part(-1)];
 
 	const machine = [
-		...[0.62, -0.62].map((x) => wheel(0.3, 0.1, tyre, SMALL).translate(x, 0.3, 0)),
+		...[0.62, -0.62].map((x) => wheel(0.3, 0.1, tyre, SMALL, 10).translate(x, 0.3, 0)),
 		// The tail and the seat, the low step between, and the shield in front of the legs
 		ball('paint', [-0.5, 0.66, 0], 0.2, [1.9, 0.75, 0.75]),
 		ball('seat', [-0.35, 0.8, 0], 0.16, [2.4, 0.45, 0.85]),
@@ -659,7 +666,7 @@ export function motorcycleModel(): Model & {
 		...both((z) => limb('skin', [0.02, 1.08, z * 0.29], [0.1, 0.82, z * 0.28], [0.05, 0.04]))
 	];
 	const far = [
-		...[0.62, -0.62].map((x) => wheel(0.3, 0.1, tyre, SMALL).translate(x, 0.3, 0)),
+		...[0.62, -0.62].map((x) => wheel(0.3, 0.1, tyre, SMALL, 6).translate(x, 0.3, 0)),
 		of('paint', block([-0.85, 0.55], [0.4, 0.82], 0.28)),
 		of('jeans', block([-0.3, 0.15], [0.6, 0.9], 0.5)),
 		of('shirt', block([-0.35, 0], [0.9, 1.4], 0.45)),

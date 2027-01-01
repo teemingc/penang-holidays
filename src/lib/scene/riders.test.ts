@@ -43,3 +43,36 @@ test.each([12, 22])(
 	},
 	20_000
 );
+
+test('motorcycles come back in a stream, not a heap, when it goes from night to day', () => {
+	const parked = new Set<number>();
+	const jam = createJam(new Set(), parked);
+	let busy = busyAt(3 * 60);
+	const { riders, update } = createRiders(jam, (i) => hash(i, 5) >= busy);
+	let t = 0;
+	const run = (seconds: number) => {
+		for (const end = t + seconds; t < end;) {
+			jam.update((t += 1 / 30));
+			update(t);
+		}
+	};
+	run(2);
+	expect(riders.every((rider) => rider.away)).toBe(true);
+	busy = busyAt(12 * 60);
+	const wanted = riders.filter((_, i) => hash(i, 5) < busy).length;
+	for (const seconds of [1, 10, 30, 60]) {
+		run(seconds);
+		const riding = riders.filter((rider) => !rider.away);
+		const heaped = riding.filter((a) =>
+			riding.some(
+				(b) =>
+					b !== a &&
+					b.way === a.way &&
+					Math.abs(a.along - b.along) < 1.6 &&
+					Math.abs(a.out - b.out) < 0.5
+			)
+		);
+		expect(heaped.length).toBeLessThanOrEqual(riding.length * 0.05);
+	}
+	expect(riders.filter((rider) => !rider.away).length).toBeGreaterThan(wanted * 0.8);
+}, 20_000);

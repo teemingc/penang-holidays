@@ -26,6 +26,7 @@ type State = 'held' | 'falling' | 'floating' | 'sinking' | 'blasting';
 export interface Loose {
 	id: number;
 	mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+	length: number;
 	velocity: THREE.Vector3;
 	spin: THREE.Vector3;
 	state: State;
@@ -135,7 +136,7 @@ export function createVehicles({
 		}
 		mesh.rotation.y = way > 0 ? 0 : Math.PI;
 		scene.add(mesh);
-		return { car, mesh };
+		return { car, mesh, length };
 	}
 
 	// One that's always there, out of sight. three.js throws a shader away with the last thing
@@ -145,12 +146,13 @@ export function createVehicles({
 	spare.traverse((object) => (object.frustumCulled = false));
 
 	function lift(id: number) {
-		const { car, mesh } = model(id);
+		const { car, mesh, length } = model(id);
 		mesh.position.fromArray(traffic.spots, id * 3);
 		traffic.taken.add(id);
 		const vehicle: Loose = {
 			id,
 			mesh,
+			length,
 			velocity: new THREE.Vector3(),
 			spin: new THREE.Vector3(),
 			state: 'held',
@@ -347,7 +349,8 @@ export function createVehicles({
 				// Engine first, slowly at first, then faster as the water pours in
 				p.y -= dt * (0.5 - p.y * 0.35);
 				mesh.rotation.z += dt * 0.25;
-				if (p.y < -8) remove(vehicle);
+				// Out of sight, a lorry's far end last
+				if (p.y < Math.min(-8, -vehicle.length * 0.7)) remove(vehicle);
 			}
 		}
 	}

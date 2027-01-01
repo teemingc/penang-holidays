@@ -13,6 +13,8 @@ const HALF = 1;
 const BESIDE_CAR = 0.38;
 const BESIDE_BIKE = 0.8;
 const BRAKE = 9;
+/** How far on the last one has gone, at least and at most, when the next comes in behind it */
+const ENTRY = [6, 22] as const;
 
 /**
  * The motorcycles, filtering past the jam between the lanes and weaving from one gap to the
@@ -36,6 +38,7 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 		/** When it next wants to weave, and which way */
 		weaves: hash(i, 3) * 8,
 		towards: i % 2 ? 1 : -1,
+		/** Off the bridge, or waiting to come back onto it */
 		away: false,
 		/** Knocked over, and not riding: see crashes.ts */
 		held: false,
@@ -76,9 +79,13 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 			const room = rider.along - jam.travelled[after]! - half[after]! - HALF;
 			if (room < 0.7 + 1.5 * Math.max(0, speed[after]! - rider.pace)) return false;
 		}
-		return others.every(
-			(o) => o === rider || o.line !== line || Math.abs(o.along - rider.along) > 3
-		);
+		// And from the other motorcycles on the far side, with time for the faster one to slow
+		return others.every((o) => {
+			if (o === rider || o.line !== line) return true;
+			const off = o.along - rider.along;
+			const closing = Math.max(0, off > 0 ? rider.pace - o.pace : o.pace - rider.pace);
+			return Math.abs(off) > 3 + closing ** 2 / (2 * BRAKE);
+		});
 	}
 
 	function ride(rider: Rider, place: number, others: Rider[], t: number, dt: number) {
@@ -119,7 +126,9 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 			const other = others[p]!;
 			if (Math.abs(other.out - rider.out) > BESIDE_BIKE) continue;
 			const room = other.along - rider.along - 2 * HALF;
-			behind(room, other.pace);
+			behind(room - 1, other.pace);
+			// Too close, it drops back
+			if (room < 1) limit = Math.min(limit, Math.max(0, other.pace - 1.5));
 			if (room < 4 && rider.stop === null) rider.weaves = Math.min(rider.weaves, t);
 			break;
 		}
@@ -160,13 +169,21 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 				was[n] = jam.travelled[n]!;
 			}
 			riders.forEach((rider, i) => {
-				if (gone(i)) rider.away = true;
-				else if (rider.away || rider.along >= SPAN) {
-					// Gone off the bridge, the next one along comes in from the end
-					rider.away = false;
-					rider.along = 0;
-				}
+				if (gone(i) || rider.along >= SPAN) rider.away = true;
 			});
+			// Off the bridge, they come back in from the end, a few at a time as there's room. All
+			// at once, as when it goes from night to day, they'd be inside one another
+			const entries = [-1, 1].flatMap((way) => LINES.map((_, line) => ({ way, line })));
+			for (const { way, line } of entries) {
+				const next = riders.findIndex((rider, i) => rider.away && rider.way === way && !gone(i));
+				if (next < 0) continue;
+				const room = ENTRY[0] + hash(next, last) * (ENTRY[1] - ENTRY[0]);
+				const near = (o: Rider) =>
+					o.way === way && !o.away && o.along < room && Math.abs(o.out - LINES[line]!) < 2;
+				if (riders.some(near)) continue;
+				const rider = riders[next]!;
+				Object.assign(rider, { away: false, along: 0, line, out: LINES[line]!, pace: 8 });
+			}
 			// In short steps, however fast the day is going by
 			const steps = Math.ceil(span / 0.05);
 			for (let s = 1; s <= steps; s++) {

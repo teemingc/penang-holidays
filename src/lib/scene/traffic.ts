@@ -63,13 +63,28 @@ const RACERS = [
 const HEARD: [number, number] = [-130, 190];
 
 // Where a vehicle's too far off for its wheels to be made out, and a simpler model will do
-const FAR = 200;
+const FAR = 60;
+// Sooner for a motorcycle, being so much smaller
+const BIKE_FAR = -40;
 
 /**
  * All of one kind of vehicle, drawn together: those near enough in full, the rest simply.
  * Filled afresh each frame with the ones on the road
  */
-function createHerd(scene: THREE.Scene, model: Model, material: THREE.Material, size: number) {
+function createHerd({
+	scene,
+	model,
+	material,
+	size,
+	beyond
+}: {
+	scene: THREE.Scene;
+	model: Model;
+	material: THREE.Material;
+	size: number;
+	/** Where the simple ones start */
+	beyond: number;
+}) {
 	const [near, far] = [model.near, model.far].map((geometry) => {
 		const mesh = new THREE.InstancedMesh(geometry, material, size);
 		mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(size * 3), 3);
@@ -82,7 +97,7 @@ function createHerd(scene: THREE.Scene, model: Model, material: THREE.Material, 
 			near.count = far.count = 0;
 		},
 		add(matrix: THREE.Matrix4, colour: THREE.Color, x: number) {
-			const mesh = x < FAR ? near : far;
+			const mesh = x < beyond ? near : far;
 			mesh.setMatrixAt(mesh.count, matrix);
 			mesh.setColorAt(mesh.count++, colour);
 		},
@@ -125,7 +140,10 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		SHAPES.map((shape) => {
 			const model = vehicleModel(shape);
 			const size = shapes.filter((s) => s === shape).length;
-			return [shape, { model, herd: createHerd(scene, model, skinOf(model), size) }];
+			return [
+				shape,
+				{ model, herd: createHerd({ scene, model, material: skinOf(model), size, beyond: FAR }) }
+			];
 		})
 	);
 	// Each car's pair of lights on the end facing the viewer, just off the bumper: headlights
@@ -174,7 +192,13 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 
 	const bike = motorcycleModel();
 	const bikeColours = Array.from({ length: BIKES }, (_, i) => new THREE.Color(bikePaint(i)));
-	const bikes = createHerd(scene, bike, skinOf(bike, 0.5), BIKES);
+	const bikes = createHerd({
+		scene,
+		model: bike,
+		material: skinOf(bike, 0.5),
+		size: BIKES,
+		beyond: BIKE_FAR
+	});
 	const bikeLights = bridge.lights(new Array(BIKES * 3).fill(0), 0xfff6e0, 3);
 	const bikeTails = bridge.lights(new Array(BIKES * 3).fill(0), 0xff2a1a, 2.4);
 	// Fewer about the quieter the bridge is
@@ -195,8 +219,8 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			const yaw = -Math.atan2(-way * rider.drift, way * Math.max(rider.pace, 2));
 			const y = deckY(x) + 0.1;
 			const slope = deckSlope(x);
-			const off = resting(i);
-			const gone = missing(i);
+			const off = resting(i) || rider.away;
+			const gone = off || missing(i);
 			// Knocked over, it's drawn in the crash instead
 			const hidden = gone || rider.held;
 			spots.set(off ? [0, UNSEEN, 0] : [x, y, z], (CARS + i) * 3);
@@ -289,7 +313,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			ends.setXYZ(i, x, lit ? y : UNSEEN, z);
 		}
 		ends.needsUpdate = true;
-		const patrol = riders[now.helpers[0]!];
+		// Gone with the patrol, if that's been picked up
+		const first = now.helpers[0];
+		const patrol = first === undefined || missing(first) ? undefined : riders[first];
 		const light = beacon.geometry.attributes.position as THREE.BufferAttribute;
 		const [x, y, z] = patrol ? at(patrol.along, patrol.out, 1.9) : [0, UNSEEN, 0];
 		// Two flashes, and a pause: under three a second, the most that's safe for anyone
@@ -349,7 +375,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			}
 		}
 		riders.forEach((rider, i) => {
-			if (missing(i) || rider.held || Math.abs(rider.drift) < 0.5) return;
+			if (missing(i) || rider.away || rider.held || Math.abs(rider.drift) < 0.5) return;
 			if (!heard(spots[(CARS + i) * 3]!)) return;
 			LANES.forEach((lane, l) => {
 				if (lane.way !== rider.way) return;
