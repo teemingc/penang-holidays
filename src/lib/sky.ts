@@ -18,6 +18,8 @@ export const penangDate = (date: Date) =>
 // A time of day picked by moving the sun across the sky, or 'now' once it's been put back,
 // which overrides a `?time` in the address too; until either, null
 let chosen: Date | 'now' | null = null;
+// Whether the sun or moon still has hold of it
+let dragging = false;
 
 /**
  * Now; or the time of day picked by moving the sun; or for previewing another time of day,
@@ -36,12 +38,22 @@ export function now(): Date {
 
 /**
  * Shows the sky at `date`, or with null, as it is now; and says so, with a `skytime` event on
- * the window, for everything that follows the sky
+ * the window, for everything that follows the sky. `drag` while the sun's being dragged round it
  */
-export function choose(date: Date | null) {
+export function choose(date: Date | null, drag = false) {
 	chosen = date ?? 'now';
+	dragging = drag;
 	dispatchEvent(new Event('skytime'));
 }
+
+/** Says so again once the sun's let go of, for what was left till then as too slow to keep up */
+export function letGoOfTime() {
+	dragging = false;
+	dispatchEvent(new Event('skytime'));
+}
+
+/** Whether the sun's being dragged round the sky, when what follows it has to keep up */
+export const dragged = () => dragging;
 
 /** Whether the sky shows a time of day picked by moving the sun, rather than now */
 export const picked = () => chosen instanceof Date;

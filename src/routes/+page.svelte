@@ -28,7 +28,7 @@
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import { hidePast } from '#lib/past.js';
 	import { SCHOOL_SOURCE_URL, SOURCE_URL } from '#lib/source.js';
-	import { currentYear, inksAcross, now, penangDate, sunAt } from '#lib/sky.js';
+	import { currentYear, dragged, inksAcross, now, penangDate, sunAt } from '#lib/sky.js';
 
 	const language = $derived(getLocale());
 
@@ -196,7 +196,7 @@
 		inking ||= requestAnimationFrame(() => {
 			inking = 0;
 			if (!skyColour) return;
-			if (document.documentElement.dataset.scrubbing === undefined || !parts.length) measure();
+			if (!dragged() || !parts.length) measure();
 			for (const { el, from, to } of parts) {
 				const inks = inksAcross(
 					[from, (from + to) / 2, to].map((y) => skyColour!(y) as [number, number, number])
@@ -210,45 +210,43 @@
 		});
 	};
 
-	// Kept up with the sky when the sun's moved round it; set up once the page is
-	let onSkytime = () => {};
-
 	// The sky follows the time of day in Penang: set before the first paint by src/lib/boot.ts,
 	// and kept up to date here, blended across twilight just as the scene's is. The sea around
 	// it deepens with the sky, one solid colour at every edge, and the browser's bars with it
-	onMount(() => {
-		const update = () => {
-			const sun = sunAt(now());
-			const root = document.documentElement;
-			const { top, palette } = tint(sun);
-			// Not while the sun's dragged round the sky, when the scene's own sky covers all but
-			// the strip above it, which is left the plain top of the sky, as it keeps up
-			if (root.dataset.scrubbing === undefined) paintSky(top, palette, sun.elevation);
-			else root.style.backgroundImage = 'none';
-			inkBySection();
-		};
+	function followSky() {
+		const sun = sunAt(now());
+		const root = document.documentElement;
+		// The page's colours keep up with the sun as it's dragged, not over the seconds they take
+		// to turn with the time of day
+		root.toggleAttribute('data-scrubbing', dragged());
+		const { top, palette } = tint(sun);
+		// Not while the sun's dragged round the sky, when the scene's own sky covers all but
+		// the strip above it, which is left the plain top of the sky, as it keeps up
+		if (dragged()) root.style.backgroundImage = 'none';
+		else paintSky(top, palette, sun.elevation);
+		inkBySection();
+	}
 
+	onMount(() => {
 		// src/lib/boot.ts has painted the sky until now
 		window.skyWatch.disconnect();
 		turnDay();
-		update();
+		followSky();
 		const timer = setInterval(() => {
 			turnDay();
-			update();
+			followSky();
 		}, 60_000);
-		const observer = new ResizeObserver(update);
+		const observer = new ResizeObserver(followSky);
 		observer.observe(document.body);
-		// and at once, when the sun's moved round the sky to another time of day
-		onSkytime = update;
 		return () => {
 			clearInterval(timer);
 			observer.disconnect();
-			onSkytime = () => {};
 		};
 	});
 </script>
 
-<svelte:window onskytime={() => onSkytime()} />
+<!-- and at once, when the sun's moved round the sky to another time of day -->
+<svelte:window onskytime={followSky} />
 
 <svelte:head>
 	<title>{m.title()}</title>
@@ -720,10 +718,8 @@
 		z-index: 1;
 	}
 
-	/* The bridge and the strait, at the foot of the sky. The sea takes the accent for the time
-	   of day, which src/lib/Scene.svelte reads from here */
+	/* The bridge and the strait, at the foot of the sky */
 	.plate {
-		--accent: #6fd0ff;
 		grid-area: plate;
 		position: relative;
 		height: clamp(16rem, 36vw, 34rem);
@@ -732,17 +728,8 @@
 		container-type: size;
 	}
 
-	:global(:root[data-sky='dawn']) .plate {
-		--accent: #ffd2b8;
-	}
-
 	:global(:root[data-sky='day']) .plate {
-		--accent: #063f73;
 		color: #0b1d36;
-	}
-
-	:global(:root[data-sky='dusk']) .plate {
-		--accent: #ffc58f;
 	}
 
 	/* Framed as the scene is: its camera's field of view is set by the height, so the still is

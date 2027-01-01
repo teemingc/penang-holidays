@@ -1,6 +1,14 @@
 import * as THREE from 'three';
+import type { Phase } from '../sky.js';
 import { LEG_Z, PYLON_HEIGHT, PYLONS, SPIRE, deckY, overDeck } from './layout.js';
 
+/** What the sea's set in through the day */
+const INKS: Record<Phase, string> = {
+	night: '#6fd0ff',
+	dawn: '#ffd2b8',
+	day: '#063f73',
+	dusk: '#ffc58f'
+};
 const RAMP = ' .,-~~=';
 const CELL_W = 9;
 const CELL_H = 15;
@@ -60,7 +68,6 @@ export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) 
 	// How far the sea's canvas reaches out past the scene's left, to the window's
 	let left = 0;
 	let height = 0;
-	let ink = '#fff';
 	// The ripples' pixels, as near the weight of the type's strokes as whole screen pixels allow
 	let pixel = 1.5;
 	// The bridge's shadow on the sea, cast from the sun, and whether the sea's ink is dark
@@ -258,13 +265,12 @@ export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) 
 		},
 
 		/**
-		 * In the colour of the type, shaded from the sun shining from `towards`, as strongly as
+		 * In the ink for the time of day, shaded from the sun shining from `towards`, as strongly as
 		 * `strength`, 0 for none
 		 */
-		light(towards: THREE.Vector3, strength: number, colour: string) {
-			ink = colour || ink;
-			uniforms.ink.value.copy(rgb(ink));
-			darkInk = new THREE.Color(ink).getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
+		light(towards: THREE.Vector3, strength: number, phase: Phase) {
+			uniforms.ink.value.copy(rgb(INKS[phase]));
+			darkInk = new THREE.Color(INKS[phase]).getHSL({ h: 0, s: 0, l: 0 }).l < 0.5;
 			sunward.copy(towards);
 			shade = strength;
 			shadeCells();
