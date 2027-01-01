@@ -22,7 +22,7 @@
 	import og from '#lib/assets/og.png';
 	import { paintSky, tint } from '#lib/backdrop.js';
 	import { getPage } from '#lib/holidays.remote.js';
-	import { TAGS } from '#lib/languages.js';
+	import { TAGS, until } from '#lib/languages.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import { SCHOOL_SOURCE_URL, SOURCE_URL } from '#lib/source.js';
@@ -47,7 +47,7 @@
 	// then whichever is picked
 	let opened = $state<number>();
 	let picked = $state<number>();
-	// Today in Penang, once the page is open, to leave out what's passed and mark what's next
+	// Today in Penang, once the page is open, to mark what's next and count the days till it
 	let today = $state<string>();
 	onMount(() => {
 		opened = currentYear(now(), data.years);
@@ -63,7 +63,7 @@
 		resolve('/[year]', { year: String(year) }) + (language === 'en' ? '' : `?lang=${language}`)
 	);
 
-	// The year's holidays by month, the next one marked. The ones gone by are hidden until
+	// The year's holidays by month, the next one marked. The ones gone by in earlier months are hidden until
 	// asked for, from the first paint, by a style src/app.html writes for the day it is, so the
 	// list never shrinks once the page knows the day itself
 	// The school holidays are shown with them but set apart, and counted as none of this: they
@@ -79,6 +79,27 @@
 		}));
 	});
 	const all = $derived(everything.filter((h) => h.type !== 'school'));
+	// The days off school either side of a holiday are published apart, as 27 and 29 October are
+	// around Deepavali: with only days off between them, they're one stretch, and listed as one
+	const joined = $derived.by(() => {
+		const off = new Set(all.map((h) => h.date));
+		const after = (date: string) => new Date(Date.parse(date) + 864e5).toISOString().slice(0, 10);
+		const list: typeof everything = [];
+		for (const h of everything) {
+			const i = list.findLastIndex((o) => o.type === 'school' && o.name === h.name);
+			const before = list[i];
+			if (h.type === 'school' && before) {
+				let day = after(before.endDate ?? before.date);
+				while (off.has(day)) day = after(day);
+				if (day === h.date) {
+					list[i] = { ...before, endDate: h.endDate ?? h.date };
+					continue;
+				}
+			}
+			list.push(h);
+		}
+		return list;
+	});
 	let showEarlier = $state(false);
 	const monthName = $derived(
 		new Intl.DateTimeFormat(TAGS[language], { month: 'long', timeZone: 'UTC' })
@@ -87,7 +108,6 @@
 		const next = today ? all.find((h) => h.date >= today!)?.date : undefined;
 		const tag = TAGS[language];
 		const weekday = new Intl.DateTimeFormat(tag, { weekday: 'long', timeZone: 'UTC' });
-		const relative = new Intl.RelativeTimeFormat(tag, { numeric: 'auto' });
 		// A school holiday's days: Monday, 16 Feb for one, and 21 – 29 Mar for a run of them
 		const one = new Intl.DateTimeFormat(tag, {
 			weekday: 'long',
@@ -96,9 +116,8 @@
 			timeZone: 'UTC'
 		});
 		const run = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-		const rows = everything.map((h) => {
+		const rows = joined.map((h) => {
 			const date = new Date(`${h.date}T00:00:00Z`);
-			const days = today ? Math.round((+date - +new Date(`${today}T00:00:00Z`)) / 864e5) : 0;
 			const school = h.type === 'school';
 			// A school holiday is gone once its last day is
 			const last = h.endDate ?? h.date;
@@ -109,9 +128,7 @@
 				day: date.getUTCDate(),
 				weekday: weekday.format(date),
 				days: h.endDate ? run.formatRange(date, new Date(`${last}T00:00:00Z`)) : one.format(date),
-				passed: today ? last < today : false,
-				next: !school && h.date === next,
-				until: relative.format(days, 'day')
+				next: !school && h.date === next
 			};
 		});
 		// Each is under its month, and one that runs into other months is under those too, at
@@ -130,27 +147,49 @@
 			}));
 		});
 		placed.sort((a, b) => a.key.localeCompare(b.key) || a.order.localeCompare(b.order));
-		return [...Map.groupBy(placed, ({ key }) => key)].map(([key, holidays]) => ({
-			key,
-			name: monthName.format(new Date(`${key}-01T00:00:00Z`)),
-			holidays: holidays.map(({ row }) => row)
-		}));
-	});
-
-	// The ones gone by, folded into one place in the table: a tally for each of them, of it and
-	// all before it, of which src/app.html shows the one that ends at the last gone by
-	const tallies = $derived.by(() => {
-		const first = all[0] && monthName.format(new Date(`${all[0].date}T00:00:00Z`));
-		return all.map((h, i) => {
-			const last = monthName.format(new Date(`${h.date}T00:00:00Z`));
+		return [...Map.groupBy(placed, ({ key }) => key)].map(([key, here]) => {
+			const rows = here.map(({ row }) => row);
+			// The days off work that fall in a school holiday are listed within it
+			const around = (row: (typeof rows)[number]) =>
+				row.school
+					? undefined
+					: rows.find((o) => o.school && o.date <= row.date && row.date <= o.last);
 			return {
-				id: h.id,
-				date: h.date,
-				next: all[i + 1]?.date,
-				range: first === last ? last : `${first}–${last}`,
-				count: i === 0 ? m.holiday_one() : m.holidays_count({ count: i + 1 })
+				key,
+				name: monthName.format(new Date(`${key}-01T00:00:00Z`)),
+				holidays: rows
+					.filter((row) => !around(row))
+					.map((row) => ({
+						...row,
+						within: rows.filter((o) => around(o) === row),
+						// whether it runs on from the month before, and into the next
+						from: row.date.slice(0, 7) < key,
+						into: row.last.slice(0, 7) > key
+					}))
 			};
 		});
+	});
+
+	// The next holiday leads the almanac. Only the browser knows which that is, so each to
+	// come this year or after it is here, with the one before it, for src/lib/boot.ts to show one
+	const leads = $derived.by(() => {
+		const tag = TAGS[language];
+		const when = new Intl.DateTimeFormat(tag, {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
+		const ahead = years.flatMap((y) => data.holidays[y] ?? []).filter((h) => h.type !== 'school');
+		return ahead.map((h, i) => ({
+			name: h.name,
+			date: h.date,
+			tentative: h.tentative,
+			after: ahead[i - 1]?.date,
+			when: when.format(new Date(h.date)),
+			until: today && until(h.date, today, tag)
+		}));
 	});
 
 	// Whether the scene has drawn its first frame, to take the place of its snapshot
@@ -197,7 +236,7 @@
 		if (y === year) return;
 		picked = y;
 		await tick();
-		fadeIn(almanac?.querySelectorAll('h3, time, .name, .when, .note') ?? []);
+		fadeIn(almanac?.querySelectorAll('h3, time, .name, .when') ?? []);
 	}
 	let switchedFrom: typeof language | undefined;
 	onNavigate(({ from, to }) => {
@@ -213,7 +252,7 @@
 			// The title's words, not the title: a filter on it would gather them, lifted in front
 			// of the sky's canvas, back behind it until it ends, and flatten the flag
 			...(masthead?.querySelectorAll('h1 .words') ?? []),
-			...(almanac?.querySelectorAll('h2, h3, .name, .when, .note') ?? []),
+			...(almanac?.querySelectorAll('h2, .lead p, .earlier, h3, .name, .when') ?? []),
 			...document.querySelectorAll('.request .copy, .request .send, .foot > *')
 		];
 		// The language line holds the underline, which has to stay in sight as it glides, so its
@@ -409,64 +448,77 @@
 	</div>
 
 	<section class="almanac" aria-labelledby="almanac-heading" bind:this={almanac}>
-		<!-- The heading's sentence is finished by the year, or with next year's holidays out, by
-		     the year picked, which shows its holidays and is the year the request asks for -->
-		<div class="years">
-			{#if years.length > 1}
-				<h2 id="almanac-heading">{m.holidays_in()}</h2>
-				{#each years as y (y)}
-					<button aria-pressed={y === year} onclick={() => pick(y)}>{y}</button>
-				{/each}
-			{:else}
-				<h2 id="almanac-heading">{m.holidays_in()} <span class="year">{year}</span></h2>
-			{/if}
+		<!-- The next holiday there is, whichever year's are picked below it -->
+		<div class="leads">
+			{#each leads as lead, i (i)}
+				<div class="lead" data-date={lead.date} data-after={lead.after}>
+					<p class="title">{lead.name} <span class="until">{lead.until}</span></p>
+					<p class="day">
+						{lead.when}{lead.tentative ? ' *' : ''}
+					</p>
+				</div>
+			{/each}
+			<!-- Shown by the same style, once every one of them is gone -->
+			<div class="lead over"><p class="title">{m.holidays_over()}</p></div>
 		</div>
 
-		<div class={['months', { all: showEarlier }]}>
-			<!-- The holidays gone by, folded into the table's first place, but there to look back on -->
-			<div class="fold">
-				{#each tallies as tally (tally.id)}
-					<div class="tally" data-date={tally.date} data-next={tally.next}>
-						<h3>{tally.range}</h3>
-						<p>{tally.count}</p>
-					</div>
-				{/each}
-				<button
-					class="earlier"
-					aria-expanded={showEarlier}
-					onclick={() => (showEarlier = !showEarlier)}
-					>{showEarlier ? m.hide_earlier() : m.show_earlier()}</button
-				>
-			</div>
+		<!-- With next year's holidays out, the heading's sentence is finished by the year picked,
+		     which is the year the request asks for. Until then the year's in the date above, so
+		     it's only read out -->
+		<div class="bar">
+			{#if years.length > 1}
+				<div class="years">
+					<h2 id="almanac-heading">{m.holidays_in()}</h2>
+					{#each years as y (y)}
+						<button aria-pressed={y === year} onclick={() => pick(y)}>{y}</button>
+					{/each}
+				</div>
+			{:else}
+				<h2 id="almanac-heading" class="unseen">{m.holidays_in()} {year}</h2>
+			{/if}
+			<button
+				class="earlier"
+				aria-expanded={showEarlier}
+				aria-controls="months"
+				onclick={() => (showEarlier = !showEarlier)}
+				>{showEarlier ? m.hide_earlier() : m.show_earlier()}</button
+			>
+		</div>
+
+		<div id="months" class={['months', { all: showEarlier }]}>
 			{#each months as month (month.key)}
-				<div class="month">
+				<div class="month" data-date={month.key}>
 					<h3>{month.name}</h3>
 					<ol>
 						{#each month.holidays as holiday (holiday.id)}
 							{#if holiday.school}
-								<!-- Not a day off work, so it's set small, without the day that leads the others.
-								     It's gone, to the style that hides those, once its last day is -->
-								<li class={['school', { passed: holiday.passed }]} data-date={holiday.last}>
-									<span class="name">{holiday.name}</span>
-									<span class="when">{holiday.days}</span>
+								<!-- Not a day off work, so it's set small, and a line down the month joins it
+								     to the ones that are and fall in it. It's gone, to the style that hides those, once its last day is -->
+								<li
+									class={[
+										'school',
+										{ from: holiday.from, into: holiday.into, around: holiday.within.length }
+									]}
+									data-date={holiday.last}
+								>
+									<p>
+										<span class="name">{holiday.name}</span>
+										<span class="when">{holiday.days}</span>
+									</p>
+									{#if holiday.within.length}
+										<ol>
+											{#each holiday.within as day (day.id)}{@render dayOff(day)}{/each}
+										</ol>
+									{/if}
 								</li>
 							{:else}
-								<li class={{ passed: holiday.passed, next: holiday.next }} data-date={holiday.date}>
-									<time datetime={holiday.date}>{holiday.day}</time>
-									<span class="name">{holiday.name}{holiday.tentative ? ' *' : ''}</span>
-									<span class="when"
-										>{holiday.weekday}{#if holiday.next}, {holiday.until}{/if}</span
-									>
-								</li>
+								{@render dayOff(holiday)}
 							{/if}
 						{/each}
 					</ol>
 				</div>
 			{/each}
 		</div>
-
-		<!-- Shown by the same style, once every one of them is gone -->
-		<p class="note over">{m.holidays_over()}</p>
 	</section>
 
 	<!-- The request speaks for itself, so it has no heading of its own -->
@@ -496,6 +548,21 @@
 		</a>
 	</footer>
 </div>
+
+{#snippet dayOff(holiday: {
+	date: string;
+	day: number;
+	name: string;
+	weekday: string;
+	tentative: boolean;
+	next: boolean;
+})}
+	<li class={{ next: holiday.next }} data-date={holiday.date}>
+		<time datetime={holiday.date}>{holiday.day}</time>
+		<span class="name">{holiday.name}{holiday.tentative ? ' *' : ''}</span>
+		<span class="when">{holiday.weekday}</span>
+	</li>
+{/snippet}
 
 <style>
 	/* The page is the top of the sky, one solid colour at every edge of the screen. A browser
@@ -833,12 +900,30 @@
 		font-weight: 600;
 	}
 
+	.bar {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		column-gap: 1.5rem;
+	}
+
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
 	.years {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		margin-bottom: clamp(1.5rem, 4vw, 3rem);
-		font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+		margin-bottom: 1.25rem;
+		font-size: 1.25rem;
 	}
 
 	/* Set as the start of a sentence the picked year finishes */
@@ -887,14 +972,46 @@
 		}
 	}
 
-	/* With only this year's holidays out, the year is simply the end of the sentence */
-	.year {
-		font-weight: 600;
-	}
-
 	.years [aria-pressed='true'] {
 		border-color: var(--ink);
 		color: var(--ink);
+	}
+
+	/* The next holiday, as large as the page's words get under its title. Which one is shown is
+	   set before the first paint by src/lib/boot.ts */
+	.lead {
+		display: none;
+		margin-bottom: clamp(2rem, 4vw, 3rem);
+	}
+
+	.lead p {
+		margin: 0;
+	}
+
+	.lead .title {
+		font-size: clamp(2.25rem, 4.5vw, 3.75rem);
+		font-weight: 600;
+		line-height: 1.05;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	.lead .day {
+		margin-top: 0.75rem;
+		color: var(--ink-soft);
+		font-size: clamp(1.125rem, 2vw, 1.375rem);
+		line-height: 1.3;
+	}
+
+	.until {
+		color: var(--accent);
+		font-weight: 400;
+		white-space: nowrap;
+	}
+
+	/* In place from the first paint, by src/lib/boot.ts, before the page's scripts say it */
+	.until:empty::before {
+		content: var(--until);
 	}
 
 	.months {
@@ -918,12 +1035,13 @@
 	}
 
 	li {
+		--day: 3.375rem;
+		--between: 1.25rem;
 		display: grid;
-		grid-template-columns: 3.375rem minmax(0, 1fr);
+		grid-template-columns: var(--day) minmax(0, 1fr);
 		grid-template-areas: 'day name' 'day when';
-		column-gap: 0.75rem;
+		column-gap: var(--between);
 		padding: 0.5rem 0;
-		border-radius: var(--radius);
 		line-height: 1.3;
 	}
 
@@ -953,23 +1071,9 @@
 		font-size: 0.875rem;
 	}
 
-	/* Struck through and quieter once it's passed, but never too faint to read */
-	li.passed {
-		color: var(--ink-faint);
-	}
-
-	li.passed .when {
-		color: inherit;
-	}
-
-	li.passed .name {
-		text-decoration: line-through;
-		text-decoration-thickness: 1px;
-	}
-
 	/* Asked for, the ones gone by fade in where they'll be, to tell them from what was already
 	   there; put away again, they just go */
-	.months.all li.passed,
+	.months.all li,
 	.months.all .month h3 {
 		transition: opacity 0.2s cubic-bezier(0.19, 1, 0.22, 1);
 
@@ -978,56 +1082,75 @@
 		}
 	}
 
-	/* A school holiday, which is no day off work: under the names of the others, small and
-	   quiet, with no day standing before it */
+	/* A school holiday, which is no day off work: small and quiet, its dates under its name and no
+	   day standing before it. A line joins it to the days off that fall in it, or to the month
+	   it runs into */
 	li.school {
-		grid-template-areas: '. name' '. when';
-		padding: 0.25rem 0;
+		--line: var(--ink-faint);
+		--above: 0.5rem;
+		position: relative;
+		display: block;
+		padding-top: var(--above);
 		color: var(--ink-soft);
 	}
 
-	.school .name {
+	li.school:is(.around, .from, .into)::before {
+		content: '';
+		position: absolute;
+		inset: var(--above) auto 0.5rem calc(var(--day) + var(--between) / 2);
+		width: 1px;
+		background: var(--line);
+	}
+
+	/* Set small, it needs less room around it than the days off do */
+	li.school:not(.around) {
+		padding-bottom: 0.25rem;
+	}
+
+	li.school:not(.around, :first-child) {
+		--above: 0.25rem;
+	}
+
+	/* One that runs on from the month before, or into the next, fades out that way */
+	li.school.from::before {
+		top: -0.25rem;
+		background: linear-gradient(transparent, var(--line) 1.5rem);
+	}
+
+	li.school.into::before {
+		bottom: -0.75rem;
+		background: linear-gradient(to top, transparent, var(--line) 1.5rem);
+	}
+
+	.school p {
+		display: grid;
+		margin: 0 0 0 calc(var(--day) + var(--between));
+	}
+
+	.school p > * {
+		grid-area: auto;
 		font-size: 0.875rem;
 		font-weight: 400;
 	}
 
-	.school .when {
+	.school p .when {
 		font-size: 0.8125rem;
 	}
 
-	li.school.passed {
-		color: var(--ink-faint);
+	.school ol {
+		color: var(--ink);
 	}
 
-	.over {
-		display: none;
-	}
-
-	/* Shown, before the first paint, only once there's one gone by: see src/app.html */
-	.fold,
-	.tally {
-		display: none;
-	}
-
-	.fold {
-		color: var(--ink-faint);
-	}
-
-	.fold h3 {
-		border-color: currentColor;
-	}
-
-	.tally p {
-		margin: 0;
-		padding: 0.5rem 0 0.25rem;
-		font-size: 1.125rem;
-		line-height: 1.3;
+	.school ol li:last-child {
+		padding-bottom: 0;
 	}
 
 	/* A quiet line of text that says what it does, underlined as a link would be */
 	.earlier {
+		/* Shown, before the first paint, only once one's gone by in an earlier month: see src/lib/boot.ts */
+		display: none;
 		position: relative;
-		margin: 0;
+		margin: 0 0 1.5rem;
 		padding: 0;
 		border: 0;
 		background: none;
@@ -1054,17 +1177,10 @@
 		translate: 0 -50%;
 	}
 
-	/* The next holiday, picked out by its type alone: its day and how long till it, in the
-	   accent, which is set legible against the sky at every hour */
-	li.next time,
-	li.next .when {
+	/* The next holiday, picked out by its type alone: its day, in the accent, as
+	   how long till it is above, which is set legible against the sky at every hour */
+	li.next time {
 		color: var(--accent);
-	}
-
-	.note {
-		margin: 2rem 0 0;
-		color: var(--ink-soft);
-		font-size: 0.875rem;
 	}
 
 	/* Beside the holidays, held in view as they scroll past */

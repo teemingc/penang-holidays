@@ -12,6 +12,8 @@ declare global {
 	interface Window {
 		/** Keeps the sky painted until the page takes over: see src/lib/boot.ts */
 		skyWatch: ResizeObserver;
+		/** Shows how long it is till the next holiday until the page does: see src/lib/boot.ts */
+		countDown: () => void;
 	}
 }
 

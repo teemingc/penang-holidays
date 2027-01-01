@@ -5,33 +5,48 @@
 // in the head of src/app.html, where it runs before anything is painted
 
 import { paintSky, tint } from './backdrop.js';
+import { until } from './languages.js';
 import { now, penangDate, sunAt } from './sky.js';
 
 const date = now();
 
-// The holidays gone by this year are hidden from the first paint, until they're asked for:
-// every day before today, as whole months and then days of this one. See the almanac in
-// src/routes/+page.svelte
+// The holidays gone by this year are struck through from the first paint, and those of the
+// months before this one hidden until they're asked for: every day before today, as whole
+// months and then days of this one. See the almanac in src/routes/+page.svelte
 {
 	const [year, month, day] = penangDate(date).split('-');
-	const gone = [];
+	// and last year, for a page built in it
+	const before = [`[data-date^="${Number(year) - 1}-"]`];
 	const two = (n: number) => String(n).padStart(2, '0');
-	for (let m = 1; m < Number(month); m++) gone.push(`[data-date^="${year}-${two(m)}"]`);
+	for (let m = 1; m < Number(month); m++) before.push(`[data-date^="${year}-${two(m)}"]`);
+	const gone = [...before];
 	for (let d = 1; d < Number(day); d++) gone.push(`[data-date="${year}-${month}-${two(d)}"]`);
-	if (gone.length) {
-		const past = `:is(${gone.join()})`;
-		// The fold tallies them, in whichever of its counts ends at the last one gone by
-		const nextPast = past.replaceAll('data-date', 'data-next');
-		const style = document.createElement('style');
-		style.textContent = `
-			.months:not(.all) li${past},
-			.months:not(.all) .month:not(:has(li:not(${past}))) { display: none }
-			.almanac:has(.months:not(.all)):not(:has(li:not(${past}))) .over { display: block }
-			.fold:has(.tally${past}), .tally${past}:not(${nextPast}) { display: block }
-		`;
-		document.head.append(style);
-	}
+	const past = `:is(${gone.join()})`;
+	const earlier = `.month:is(${before.join()})`;
+	// The next one leads: still to come, when the one before it, if there is one, is gone
+	const afterPast = past.replaceAll('data-date', 'data-after');
+	const style = document.createElement('style');
+	style.textContent = `
+		.months:not(.all) ${earlier} li${past},
+		.months:not(.all) ${earlier}:not(:has(li:not(${past}))) { display: none }
+		.almanac .months li${past}, .almanac li${past} .when { color: var(--ink-faint) }
+		.almanac li${past} .name { text-decoration: line-through 1px }
+		.leads:not(:has([data-date]:not(${past}))) .over { display: block }
+		.almanac:has(${earlier} li${past}) .earlier { display: block }
+		.lead[data-date]:not(${past}):is(:not([data-after]), ${afterPast}) { display: block }
+	`;
+	document.head.append(style);
 }
+
+// How long till the one that leads, for the page's styles to show until its scripts say it
+window.countDown = () => {
+	const root = document.documentElement;
+	for (const lead of document.querySelectorAll<HTMLElement>('.lead[data-date]')) {
+		if (getComputedStyle(lead).display === 'none') continue;
+		const text = until(lead.dataset.date!, penangDate(date), root.lang);
+		root.style.setProperty('--until', JSON.stringify(text));
+	}
+};
 
 const sun = sunAt(date);
 const { top, palette } = tint(sun);
