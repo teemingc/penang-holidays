@@ -141,6 +141,8 @@ The app deploys through Cloudflare's Git integration (Workers Builds) on every p
 2. Keep the project name as `penang-holidays` to match [`wrangler.jsonc`](wrangler.jsonc).
 3. Set the build command to `pnpm build` and the deploy command to `npx wrangler deploy`.
 
+The home page is prerendered with the holidays of the year it's built in, so the [New year workflow](.github/workflows/new-year.yml) pushes an empty commit to `main` just after midnight on 1 January in Malaysia to build it again. It can also be run from the Actions tab.
+
 To deploy manually instead, run `pnpm run deploy`.
 
 ## Why this exists

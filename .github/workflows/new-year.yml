@@ -1,0 +1,46 @@
+name: New year
+
+# The page is prerendered with the holidays of the year it's built in, so on the 1st of January
+# it shows last year's until its scripts have loaded, unless it's built again. A push to main
+# does that, even one that changes nothing.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 12:05am on the 1st of January in Malaysia
+    - cron: '5 16 31 12 *'
+
+# Nothing, but for the one job that pushes the commit
+permissions: {}
+
+concurrency:
+  group: new-year
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      # to open an issue when the run fails
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh auth setup-git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --allow-empty -m 'Rebuild for the new year'
+          git push origin main
+      # An issue on the repository says that it failed
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/report
+        with:
+          title: The new year rebuild failed
+          problems: ${{ runner.temp }}/problems.md
+          failed: ${{ job.status == 'failure' }}
