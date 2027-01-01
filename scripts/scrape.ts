@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import type { Holiday, YearHolidays } from '../src/lib/holidays.ts';
 import { translate } from '../src/lib/names.ts';
 import { SCHOOL_SOURCE_URL, SOURCE_URL, schoolSourceUrls } from '../src/lib/source.ts';
+import { toCsv } from './csv.ts';
 import { parseHolidayPage } from './parse.ts';
 import { hasFestivalDays, readCalendar, readImage, schoolHolidays } from './school.ts';
 
@@ -63,6 +64,9 @@ for (const wantedYear of wanted) {
 	years.push(year);
 
 	await writeJson(`${year.year}.json`, year);
+	// not while the state hasn't listed any, when it'd be empty
+	const csv = toCsv(year);
+	if (csv) await writeFile(new URL(`${year.year}.csv`, DATA_DIR), csv);
 	console.log(
 		`data/${year.year}.json: ${year.holidays.length - school.length} public holidays, ${school.length} school holidays`
 	);

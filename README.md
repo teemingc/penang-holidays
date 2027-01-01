@@ -32,6 +32,12 @@ One file per year in [`data/`](data), e.g. [`data/2026.json`](data/2026.json):
 
 Two holidays can share a date, e.g. 7 July 2024.
 
+Each year's public holidays are also in a CSV file, e.g. [`data/2026.csv`](data/2026.csv), to copy and paste into another app. It has one holiday a line, named in English, with no header and no school holidays:
+
+```
+2026-12-25, Christmas Day
+```
+
 ### School holidays
 
 School holidays come from the ministry's academic calendars, each a PDF, for the group of states Penang is in (Kumpulan B). There are two kinds:
@@ -105,7 +111,7 @@ Successful responses are cached for an hour, by browsers and by [Workers Cache](
 
 ## Updating
 
-The [Scrape workflow](.github/workflows/scrape.yml) runs every day in December and January, and on demand from the Actions tab. It commits any new or changed JSON files, which redeploys the Worker. When it can't do everything, it still commits what it could, then fails and opens an issue here that says what to fix; the issue closes itself after a run that goes through. The press releases workflow below does the same.
+The [Scrape workflow](.github/workflows/scrape.yml) runs every day in December and January, and on demand from the Actions tab. It commits any new or changed JSON and CSV files, which redeploys the Worker. When it can't do everything, it still commits what it could, then fails and opens an issue here that says what to fix; the issue closes itself after a run that goes through. The press releases workflow below does the same.
 
 To run it locally (Node 24+):
 
