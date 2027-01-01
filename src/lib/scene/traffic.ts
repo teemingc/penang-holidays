@@ -9,12 +9,12 @@ import {
 	LANES,
 	PER_LANE,
 	SPAN,
-	TRAFFIC_EAST,
-	TRAFFIC_WEST,
 	UNSEEN,
 	deckSlope,
 	deckY,
 	hash,
+	lanesGoing,
+	roadX,
 	wrap
 } from './layout.js';
 import { type Model, motorcycleModel, skinned, vehicleModel } from './models.js';
@@ -148,8 +148,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 	);
 	// Each car's pair of lights on the end facing the viewer, just off the bumper: headlights
 	// coming, tail lights going. They come on as it gets dark
-	const headlights = bridge.lights(new Array(PER_LANE * 3 * 2 * 3).fill(0), 0xfff6e0, 8);
-	const taillights = bridge.lights(new Array(PER_LANE * 3 * 2 * 3).fill(0), 0xff2a1a, 7);
+	const pairs = (way: number) => new Array(lanesGoing(way).length * PER_LANE * 2 * 3).fill(0);
+	const headlights = bridge.lights(pairs(-1), 0xfff6e0, 8);
+	const taillights = bridge.lights(pairs(1), 0xff2a1a, 7);
 
 	function drive(t: number) {
 		jam.update(t);
@@ -162,7 +163,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			for (let i = 0; i < PER_LANE; i++) {
 				const n = l * PER_LANE + i;
 				const along = jam.travelled[n]!;
-				const x = lane.way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
+				const x = roadX(lane.way, along);
 				const z = jam.across[n]!;
 				// Nosing the way it's swerving
 				const yaw = -Math.atan2(jam.drift[n]!, lane.way * Math.max(jam.pace[n]!, 4));
@@ -214,7 +215,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		bikes.clear();
 		riders.forEach((rider, i) => {
 			const { way, along } = rider;
-			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
+			const x = roadX(way, along);
 			const z = -way * rider.out;
 			const yaw = -Math.atan2(-way * rider.drift, way * Math.max(rider.pace, 2));
 			const y = deckY(x) + 0.1;
@@ -271,7 +272,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		if (!now) return;
 		const { way, since, car } = now;
 		const at = (along: number, out: number, height: number) => {
-			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
+			const x = roadX(way, along);
 			return [x, deckY(x) + 0.1 + height, -way * out] as const;
 		};
 		fallen.material.color.copy(bikeColours[now.rider]!);
@@ -343,7 +344,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 			const { way, z } = LANES[racer.lane]!;
 			const along = wrap(racer.from + racer.speed * t, SPAN * 2.3);
 			const out = !racing || along > SPAN;
-			const x = way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
+			const x = roadX(way, along);
 			const y = deckY(x) + 0.1;
 			const slope = deckSlope(x);
 			dummy.position.set(x, y, z);

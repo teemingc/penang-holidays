@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BIKES, CARS, DECK_HALF, REACH, deckY } from './layout.js';
+import { acrossScreen, downScreen } from './screen.js';
 import type { Traffic } from './traffic.js';
 import type { Loose, Vehicles } from './vehicles.js';
 
@@ -43,7 +44,7 @@ export function createInput(
 			onScreen.y += 1;
 			onScreen.project(camera);
 			if (onScreen.z > 1) continue;
-			visit(id, ((onScreen.x + 1) / 2) * r.width, ((1 - onScreen.y) / 2) * r.height);
+			visit(id, acrossScreen(onScreen.x, r.width), downScreen(onScreen.y, r.height));
 		}
 	}
 
@@ -75,8 +76,8 @@ export function createInput(
 		const toScreen = (wx: number, z: number) => {
 			edge.set(wx, deckY(wx), z).project(camera);
 			return {
-				x: ((edge.x + 1) / 2) * r.width,
-				y: ((1 - edge.y) / 2) * r.height,
+				x: acrossScreen(edge.x, r.width),
+				y: downScreen(edge.y, r.height),
 				behind: edge.z > 1
 			};
 		};

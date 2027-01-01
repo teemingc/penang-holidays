@@ -24,7 +24,8 @@ export const PYLONS = [-112, 112];
 export const LEG_Z = 14;
 export const PYLON_HEIGHT = 100;
 export const SPIRE = 16;
-// Three lanes each way. In Malaysia traffic keeps left, so eastbound runs on the north side
+// Three lanes each way. In Malaysia traffic keeps left, so eastbound runs on the north side.
+// Each way's are in order from the median out to the shoulder, which the traffic relies on
 export const LANES = [
 	{ z: -2.2, way: 1 },
 	{ z: -5.6, way: 1 },
@@ -33,15 +34,21 @@ export const LANES = [
 	{ z: 5.6, way: -1 },
 	{ z: 9, way: -1 }
 ];
+/** The lanes going one way, by their place in LANES, from the median out to the shoulder */
+export const lanesGoing = (way: number) =>
+	LANES.flatMap((lane, l) => (lane.way === way ? [l] : []));
 // Bumper to bumper, as it always is
 export const CAR_GAP = 7;
 // The stretch of the bridge with traffic on it. Both ends are out of view whatever the shape of
 // the scene, so nothing is ever seen joining or leaving: the west end is behind the camera, and
 // the east end is off to the right of the widest the page gets
-export const TRAFFIC_WEST = -340;
-export const TRAFFIC_EAST = 1500;
+const TRAFFIC_WEST = -340;
+const TRAFFIC_EAST = 1500;
 /** Once along the traffic's stretch of the bridge, after which it comes round again */
 export const SPAN = TRAFFIC_EAST - TRAFFIC_WEST;
+/** Where something `along` its way down that stretch is, from the end it came in at */
+export const roadX = (way: number, along: number) =>
+	way > 0 ? TRAFFIC_WEST + along : TRAFFIC_EAST - along;
 export const PER_LANE = Math.floor(SPAN / CAR_GAP);
 export const CARS = PER_LANE * LANES.length;
 // Motorcycles: about 20,000 of the 80,000 or so vehicles a day on the real bridge. Fewer than

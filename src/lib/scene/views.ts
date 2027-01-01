@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { downScreen } from './screen.js';
 
 /** The camera on the bridge, and the wider views of the same scene its canvases are drawn in */
 export function createViews() {
@@ -48,7 +49,7 @@ export function createViews() {
 			// looks, on screen
 			const ahead = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
 			const far = camera.position.clone().addScaledVector(ahead, 15000).setY(0).project(camera);
-			return ((1 - far.y) / 2) * h;
+			return downScreen(far.y, h);
 		},
 
 		/** Once the sky's canvas is known to be `height` high */

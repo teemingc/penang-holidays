@@ -1,10 +1,11 @@
 import { shapeOf } from './fleet.js';
 import type { Jam } from './jam.js';
-import { BIKES, CARS, SPAN, hash } from './layout.js';
+import { BIKES, CARS, SPAN, hash, lanesGoing } from './layout.js';
 
 // Where motorcycles ride, in metres out from the median: between the lanes, and along the
 // shoulder. Lane k + 1, counted from the median, lies between line k and the next
 const LINES = [3.9, 7.3, 10.7];
+const [EAST, WEST] = [lanesGoing(1), lanesGoing(-1)];
 /** The line along the shoulder */
 export const SHOULDER = 2;
 /** Half a motorcycle's length */
@@ -89,13 +90,13 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 	}
 
 	function ride(rider: Rider, place: number, others: Rider[], t: number, dt: number) {
-		const lanes = rider.way > 0 ? 0 : 3;
+		const lanes = rider.way > 0 ? EAST : WEST;
 		let limit = rider.top;
 		const behind = (room: number, pace: number) =>
 			(limit = Math.min(limit, pace + Math.sqrt(2 * BRAKE * Math.max(0, room - 0.3))));
 
-		for (let k = 0; k < 3; k++) {
-			const queue = jam.queues[lanes + k]!;
+		for (const l of lanes) {
+			const queue = jam.queues[l]!;
 			const first = ahead(queue, rider.along) - 1;
 			for (let q = first; q >= 0 && q > first - 3; q--) {
 				const n = queue[q]!;
@@ -136,7 +137,7 @@ export function createRiders(jam: Jam, gone: (i: number) => boolean) {
 		const settled = Math.abs(rider.out - LINES[rider.line]!) < 0.1;
 		if (settled && t >= rider.weaves) {
 			if (!LINES[rider.line + rider.towards]) rider.towards *= -1;
-			const queue = jam.queues[lanes + Math.max(rider.line, rider.line + rider.towards)]!;
+			const queue = jam.queues[lanes[Math.max(rider.line, rider.line + rider.towards)]!]!;
 			const beside = queue[ahead(queue, rider.along) - 1];
 			if (beside !== undefined && jam.travelled[beside]! - rider.along < 40)
 				limit = Math.min(limit, speed[beside]! + 2);

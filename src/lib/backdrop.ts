@@ -2,9 +2,26 @@
 // over Penang. src/lib/boot.ts paints it before the first frame, and src/routes/+page.svelte
 // keeps it up to date after, both from here, so they can't disagree
 
-import { inksFor, paletteAt, phaseOf, shade, waterOf, type Palette, type Sun } from './sky.js';
+import {
+	inksFor,
+	paletteAt,
+	phaseOf,
+	shade,
+	waterOf,
+	type Inks,
+	type Palette,
+	type Sun
+} from './sky.js';
 
 const rgb = (colour: number[]) => `rgb(${colour.map(Math.round).join(' ')})`;
+
+/** Gives `el`, and everything in it, these inks for its type */
+export function setInks(el: HTMLElement, inks: Inks) {
+	el.style.setProperty('--ink', rgb(inks.ink));
+	el.style.setProperty('--ink-soft', rgb(inks.soft));
+	el.style.setProperty('--ink-faint', rgb(inks.faint));
+	el.style.setProperty('--accent', rgb(inks.accent));
+}
 
 /**
  * Colours the page for where the sun is: the top of the sky, which is the one colour at every
@@ -23,10 +40,7 @@ export function tint(sun: Sun) {
 	document.querySelector('meta[name="theme-color"]')?.setAttribute('content', rgb(top));
 	const inks = inksFor(top);
 	root.dataset.ink = inks.dark ? 'dark' : 'light';
-	root.style.setProperty('--ink', rgb(inks.ink));
-	root.style.setProperty('--ink-soft', rgb(inks.soft));
-	root.style.setProperty('--ink-faint', rgb(inks.faint));
-	root.style.setProperty('--accent', rgb(inks.accent));
+	setInks(root, inks);
 	return { top, palette };
 }
 

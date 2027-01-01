@@ -13,6 +13,7 @@ import {
 	overDeck
 } from './layout.js';
 import { skinned } from './models.js';
+import { acrossScreen, downScreen } from './screen.js';
 import type { Sea } from './sea.js';
 import type { Smoke } from './smoke.js';
 import type { Traffic } from './traffic.js';
@@ -225,8 +226,8 @@ export function createVehicles({
 		onScreen.copy(vehicle.mesh.position).project(camera);
 		smoke.waft(
 			vehicle,
-			((onScreen.x + 1) / 2) * host.clientWidth,
-			((1 - onScreen.y) / 2) * host.clientHeight
+			acrossScreen(onScreen.x, host.clientWidth),
+			downScreen(onScreen.y, host.clientHeight)
 		);
 	}
 
@@ -277,7 +278,7 @@ export function createVehicles({
 		apex.copy(p).addScaledVector(velocity, rise);
 		apex.y -= (GRAVITY * rise ** 2) / 2;
 		onScreen.copy(apex).project(camera);
-		if (((1 - onScreen.y) / 2) * host.clientHeight > -above() - 40) return false;
+		if (downScreen(onScreen.y, host.clientHeight) > -above() - 40) return false;
 		// Only now and then; mostly it just falls back
 		if (Math.random() >= 0.1) return false;
 		// Further along the way it's heading across the page, far off, still in sight
@@ -327,8 +328,8 @@ export function createVehicles({
 				if (p.distanceTo(vehicle.to) < speed * dt * 2 || seconds - vehicle.since > 6) {
 					onScreen.copy(p).project(camera);
 					sea.twinkle(
-						((onScreen.x + 1) / 2) * host.clientWidth,
-						((1 - onScreen.y) / 2) * host.clientHeight,
+						acrossScreen(onScreen.x, host.clientWidth),
+						downScreen(onScreen.y, host.clientHeight),
 						seconds
 					);
 					remove(vehicle);

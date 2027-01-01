@@ -1,6 +1,7 @@
 import bangers from '@fontsource/bangers/files/bangers-latin-400-normal.woff2?url';
 import * as THREE from 'three';
 import { seeded } from './layout.js';
+import { acrossScreen } from './screen.js';
 import type { Traffic } from './traffic.js';
 
 // What's heard on the bridge, lettered as in a comic: horns, drivers with something to say to
@@ -191,7 +192,7 @@ export function createShouts(
 	const place = (from: number, to: THREE.Vector3) => to.fromArray(traffic.spots, from * 3);
 	/** How far across the scene a vehicle is, in CSS pixels */
 	const across = (from: number) =>
-		((place(from, other).project(camera).x + 1) / 2) * host.clientWidth;
+		acrossScreen(place(from, other).project(camera).x, host.clientWidth);
 
 	function shout(kind: Kind, from: number) {
 		const words = kind === 'horn' ? HORNS : kind === 'curse' ? CURSES : [BANG];

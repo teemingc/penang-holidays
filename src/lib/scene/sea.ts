@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Phase } from '../sky.js';
 import { LEG_Z, PYLON_HEIGHT, PYLONS, SPIRE, deckY, overDeck } from './layout.js';
+import { acrossScreen, downScreen } from './screen.js';
 
 /** What the sea's set in through the day */
 const INKS: Record<Phase, string> = {
@@ -109,10 +110,10 @@ export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) 
 			if (z < 0) continue;
 			projected.set(x, -y, z).project(camera);
 			if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1) continue;
-			const col = Math.floor((((projected.x + 1) / 2) * width) / CELL_W);
-			const end = Math.floor((((1 - projected.y) / 2) * height) / CELL_H);
+			const col = Math.floor(acrossScreen(projected.x, width) / CELL_W);
+			const end = Math.floor(downScreen(projected.y, height) / CELL_H);
 			projected.set(x, 0, z).project(camera);
-			const start = Math.floor((((1 - projected.y) / 2) * height) / CELL_H);
+			const start = Math.floor(downScreen(projected.y, height) / CELL_H);
 			for (let row = start; row <= end + 1; row++) glints.add(row * cols + col);
 		}
 	}
@@ -194,8 +195,8 @@ export function createSea(camera: THREE.PerspectiveCamera, lampHeads: number[]) 
 		for (let a = 0; a < points; a++) {
 			const angle = (a / points) * Math.PI * 2;
 			projected.set(x + Math.cos(angle) * r, 0, z + Math.sin(angle) * r).project(camera);
-			const gx = Math.floor((((projected.x + 1) / 2) * width) / pixel);
-			const gy = Math.floor((((1 - projected.y) / 2) * height) / pixel);
+			const gx = Math.floor(acrossScreen(projected.x, width) / pixel);
+			const gy = Math.floor(downScreen(projected.y, height) / pixel);
 			const key = gy * 65536 + gx;
 			if (drawn.has(key) || BAYER[(gy & 3) * 4 + (gx & 3)]! / 16 >= left * left * 1.4) continue;
 			drawn.add(key);

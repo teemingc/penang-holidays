@@ -1,6 +1,6 @@
 import { isHeavy, shapeOf } from './fleet.js';
 import type { Jam } from './jam.js';
-import { CARS, TRAFFIC_EAST, hash } from './layout.js';
+import { CARS, hash, lanesGoing, roadX } from './layout.js';
 import { SHOULDER, type Riders } from './riders.js';
 
 // What happens when, in seconds from the knock
@@ -19,6 +19,8 @@ const QUIET: [number, number] = [25, 70];
 // The stretch of the bridge where one can be made out, on the side nearer the viewer
 const SEEN: [number, number] = [-150, 100];
 const HELPERS = 3;
+/** The lane by the shoulder on that side */
+const OUTER = lanesGoing(-1).at(-1)!;
 
 /** Something thrown through the air, or lying on the road, or standing by it */
 interface Thrown {
@@ -67,9 +69,9 @@ export function createCrashes(
 	function knock() {
 		for (const [i, rider] of riders.entries()) {
 			if (rider.away || rider.held || Math.abs(rider.drift) < 0.5) continue;
-			const x = TRAFFIC_EAST - rider.along;
+			const x = roadX(rider.way, rider.along);
 			if (rider.way > 0 || x < SEEN[0] || x > SEEN[1]) continue;
-			const queue = jam.queues[5]!;
+			const queue = jam.queues[OUTER]!;
 			for (const [q, car] of queue.entries()) {
 				if (isHeavy(shapeOf(car))) continue;
 				const room = rider.along - jam.travelled[car]! - half[car]!;

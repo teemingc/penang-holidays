@@ -21,7 +21,7 @@
 	// The page at dusk, for when it's shared; drawn by scripts/og.html
 	import og from '#lib/assets/og.png';
 	import { leadsOf, monthsOf } from '#lib/almanac.js';
-	import { paintSky, tint } from '#lib/backdrop.js';
+	import { paintSky, setInks, tint } from '#lib/backdrop.js';
 	import { getPage } from '#lib/holidays.remote.js';
 	import { TAGS } from '#lib/languages.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -167,8 +167,6 @@
 		);
 	});
 
-	const rgb = ([r, g, b]: number[]) => `rgb(${Math.round(r!)} ${Math.round(g!)} ${Math.round(b!)})`;
-
 	// Each part of the page in type legible against the stretch of sky behind it, once the
 	// scene has drawn the sky and can say what colour it is at each height; until then, the
 	// page's own type, set for the top of the sky, which is all there is
@@ -198,13 +196,10 @@
 			if (!skyColour) return;
 			if (!dragged() || !parts.length) measure();
 			for (const { el, from, to } of parts) {
-				const inks = inksAcross(
-					[from, (from + to) / 2, to].map((y) => skyColour!(y) as [number, number, number])
+				const skies = [from, (from + to) / 2, to].map(
+					(y) => skyColour!(y) as [number, number, number]
 				);
-				el.style.setProperty('--ink', rgb(inks.ink));
-				el.style.setProperty('--ink-soft', rgb(inks.soft));
-				el.style.setProperty('--ink-faint', rgb(inks.faint));
-				el.style.setProperty('--accent', rgb(inks.accent));
+				setInks(el, inksAcross(skies));
 				el.style.color = 'var(--ink)';
 			}
 		});
