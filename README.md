@@ -164,4 +164,6 @@ The portal and the ministry only name holidays in Malay. The English and Chinese
 - English names come from the [holidays](https://github.com/vacanza/holidays) Python library's [English translations for Malaysia](https://github.com/vacanza/holidays/blob/v0.107/holidays/locale/en_US/LC_MESSAGES/MY.po), © Vacanza Team and individual contributors, licensed [MIT](https://github.com/vacanza/holidays/blob/v0.107/LICENSE).
 - Chinese names come from the holiday table in Chinese Wikipedia's [馬來西亞公共假期](https://zh.wikipedia.org/zh-my/馬來西亞公共假期) (Malaysian variant), by its contributors, licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+On the home page, each public holiday links to the Wikipedia article that explains it, in the page's language. The articles are picked by hand in [`src/lib/origins.ts`](src/lib/origins.ts); a holiday without a good one isn't linked.
+
 The Penang flag in [`src/lib/assets`](src/lib/assets) comes from [Wikimedia Commons](<https://commons.wikimedia.org/wiki/File:Flag_of_Penang_(Malaysia).svg>) and is licensed [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The favicon is a squared-up version of it.

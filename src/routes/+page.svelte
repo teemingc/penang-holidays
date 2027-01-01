@@ -554,12 +554,17 @@
 	day: number;
 	name: string;
 	weekday: string;
+	origin?: string;
 	tentative: boolean;
 	next: boolean;
 })}
 	<li class={{ next: holiday.next }} data-date={holiday.date}>
 		<time datetime={holiday.date}>{holiday.day}</time>
-		<span class="name">{holiday.name}{holiday.tentative ? ' *' : ''}</span>
+		<span class="name"
+			>{#if holiday.origin}<a href={holiday.origin} rel="external"
+					>{holiday.name}<span class="unseen">, Wikipedia</span></a
+				>{:else}{holiday.name}{/if}{holiday.tentative ? ' *' : ''}</span
+		>
 		<span class="when">{holiday.weekday}</span>
 	</li>
 {/snippet}
@@ -1063,6 +1068,28 @@
 		grid-area: name;
 		font-weight: 600;
 		text-wrap: pretty;
+	}
+
+	.name a {
+		color: inherit;
+		text-decoration: underline 1px;
+		text-decoration-color: color-mix(in srgb, var(--ink-faint) 50%, transparent);
+		text-underline-offset: 0.18em;
+	}
+
+	.name a:hover {
+		text-decoration-color: currentColor;
+	}
+
+	/* Touched anywhere on its name or weekday */
+	li {
+		position: relative;
+	}
+
+	.name a::after {
+		content: '';
+		position: absolute;
+		inset: 0 0 0 calc(var(--day) + var(--between));
 	}
 
 	.when {

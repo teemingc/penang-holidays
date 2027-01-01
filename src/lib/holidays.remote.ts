@@ -1,7 +1,8 @@
 import { prerender } from '$app/server';
 import { getYear, years } from '#lib/holidays.js';
 import { isLanguage, type Language } from '#lib/languages.js';
-import { locales } from '#lib/paraglide/runtime.js';
+import { originOf } from '#lib/origins.js';
+import { locales, type Locale } from '#lib/paraglide/runtime.js';
 import { inYear, named } from '#lib/server/response.js';
 import { currentYear } from '#lib/sky.js';
 
@@ -22,7 +23,16 @@ export const getPage = prerender(
 		// the holidays of this year and any after it, named in the page's language, for the
 		// almanac: years gone by are still in the API, but nobody's planning around them
 		const ahead = years.filter((y) => y.year >= year);
-		const holidays = Object.fromEntries(ahead.map((y) => [y.year, inYear(y, language).holidays]));
+		const holidays = Object.fromEntries(
+			ahead.map((y) => [
+				y.year,
+				inYear(y, language).holidays.map((h) => ({
+					...h,
+					origin:
+						h.type === 'school' ? undefined : originOf(h.originalName ?? h.name, language as Locale)
+				}))
+			])
+		);
 		return { year, years: ahead.map((y) => y.year), previewHeaders, holidays };
 	},
 	{ inputs: () => [...locales] }

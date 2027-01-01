@@ -30,7 +30,7 @@ const date = now();
 		.months:not(.all) ${earlier} li${past},
 		.months:not(.all) ${earlier}:not(:has(li:not(${past}))) { display: none }
 		.almanac .months li${past}, .almanac li${past} .when { color: var(--ink-faint) }
-		.almanac li${past} .name { text-decoration: line-through 1px }
+		.almanac li${past} :is(.name, .name a) { text-decoration: line-through 1px }
 		.leads:not(:has([data-date]:not(${past}))) .over { display: block }
 		.almanac:has(${earlier} li${past}) .earlier { display: block }
 		.lead[data-date]:not(${past}):is(:not([data-after]), ${afterPast}) { display: block }
