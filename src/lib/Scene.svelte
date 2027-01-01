@@ -445,8 +445,9 @@
 			const hurry = held && now - sped < 150 ? 1 + Math.min(15, pace / 6) : 1;
 			lapse += (hurry - lapse) * (1 - Math.exp(-dt * 6));
 			if (!reducedMotion) clock += dt * lapse;
-			traffic.update(clock);
-			if (!reducedMotion) shouts.update(dt);
+			traffic.update(clock, reducedMotion ? 0 : dt);
+			if (reducedMotion) shouts.clear();
+			else shouts.update(dt);
 			effects.update(dt);
 			vehicles.update(dt, now / 1000);
 			smoke?.settle(dt);

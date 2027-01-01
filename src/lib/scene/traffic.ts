@@ -236,7 +236,11 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 	const beacon = bridge.lights(new Array(3).fill(0), 0x2a6aff, 12);
 	hazards.frustumCulled = beacon.frustumCulled = false;
 
-	function crash(t: number) {
+	// In real seconds, so they don't flicker while the sun's dragged and the traffic's sped up
+	let blink = 0;
+
+	function crash(t: number, dt: number) {
+		blink += dt;
 		crashes.update(t);
 		const now = crashes.current();
 		for (const object of [fallen, person, bits, hazards, beacon]) object.visible = !!now;
@@ -274,7 +278,7 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		bits.instanceMatrix.needsUpdate = true;
 
 		const ends = hazards.geometry.attributes.position as THREE.BufferAttribute;
-		const lit = stopped.has(car) && since % 0.8 < 0.45;
+		const lit = stopped.has(car) && blink % 0.8 < 0.45;
 		const half = shapes[car]!.length / 2 + 0.1;
 		for (let i = 0; i < 4; i++) {
 			const [x, y, z] = at(
@@ -288,8 +292,9 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		const patrol = riders[now.helpers[0]!];
 		const light = beacon.geometry.attributes.position as THREE.BufferAttribute;
 		const [x, y, z] = patrol ? at(patrol.along, patrol.out, 1.9) : [0, UNSEEN, 0];
-		// Two flashes, and a pause
-		const phase = since % 0.9;
+		// Two flashes, and a pause: under three a second, the most that's safe for anyone
+		// sensitive to flashing
+		const phase = blink % 1.1;
 		light.setXYZ(0, x, phase < 0.12 || (phase > 0.24 && phase < 0.36) ? y : UNSEEN, z);
 		light.needsUpdate = true;
 	}
@@ -366,10 +371,11 @@ export function createTraffic(scene: THREE.Scene, bridge: Bridge) {
 		/** Where each vehicle is, as x, y, z one after another, by its number */
 		spots,
 
-		update(t: number) {
+		/** Everything at t, which runs faster while time's sped up, `dt` real seconds on */
+		update(t: number, dt: number) {
 			drive(t);
 			ride(t);
-			crash(t);
+			crash(t, dt);
 			race(t);
 		},
 

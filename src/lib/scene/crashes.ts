@@ -5,6 +5,8 @@ import { SHOULDER, type Riders } from './riders.js';
 
 // What happens when, in seconds from the knock
 const LANDED = 1.3;
+/** And slid to a stop */
+const STILL = 1.9;
 const UP = 4;
 /** The motorcycle stood up, and pushed over to the shoulder */
 const PUSHED: [number, number] = [10, 13];
@@ -139,21 +141,25 @@ export function createCrashes(
 		const edge = rider.edge;
 		const fly = Math.min(1, since / LANDED);
 		const arc = 4 * fly * (1 - fly);
+		// Slowing all the way, along the road too once they've landed
+		const slide = 1 - (1 - Math.min(1, since / STILL)) ** 2;
+		const spin = 1 - (1 - fly) ** 2;
 		const push = mix(0, 1, (since - PUSHED[0]) / (PUSHED[1] - PUSHED[0]));
+		const stood = Math.min(1, push * 6);
 		// The motorcycle cartwheels, and lies on its side until it's stood up
-		bike.along = mix(from, lands, fly);
-		bike.out = mix(mix(out, lane, fly), edge, push);
-		bike.height = 2.6 * arc + (fly === 1 && since < PUSHED[0] ? 0.25 : 0);
-		bike.tip =
-			since < PUSHED[0] ? fly * (Math.PI * 2.5) : Math.PI / 2 - mix(0, Math.PI / 2, push * 6);
-		bike.turn = mix(0, 2.2, fly) * (1 - push);
+		bike.along = mix(from, lands, slide);
+		bike.out = mix(mix(out, lane, slide), edge, push);
+		bike.height = 2.6 * arc + 0.25 * fly * (1 - stood);
+		bike.tip = since < PUSHED[0] ? spin * (Math.PI * 2.5) : (Math.PI / 2) * (1 - stood);
+		bike.turn = mix(0, 2.2, slide) * (1 - push);
 		// Its rider lands beside it, gets up, and helps push it
+		const up = mix(0, 1, since - UP);
 		const walk = mix(0, 1, (since - UP - 1) / 3);
-		person.along = mix(from, lands + 0.6, fly);
-		person.out = mix(mix(out, lane + 0.9, fly), edge - 0.5, walk);
-		person.height = 3.4 * arc + (since < UP ? 0.2 * fly : 0);
-		person.tip = mix((fly * Math.PI) / 2, 0, (since - UP) / 1);
-		person.turn = mix(0, 3, fly);
+		person.along = mix(from, lands + 0.6, slide);
+		person.out = mix(mix(out, lane + 0.9, slide), edge - 0.5, walk);
+		person.height = 3.4 * arc + 0.2 * fly * (1 - up);
+		person.tip = (spin * Math.PI * (1 - up)) / 2;
+		person.turn = mix(0, 3, slide);
 		// Everyone behind rides around it
 		rider.along = bike.along;
 		rider.out = bike.out;

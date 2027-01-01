@@ -16,14 +16,16 @@ const WIDTH = 384;
 const HEIGHT = 240;
 /** Drawings a second: fewer than the traffic's, like the film's characters */
 const RATE = 12;
-// How big each drawing is as one pops up, then it holds at the last
-const POP = [0.35, 1.3, 0.9, 1.08, 1];
+// How big each drawing is as one pops up, then it holds at the last. A crash makes the most of it
+const POP = [0.8, 1.15, 0.97, 1];
+const BANG_POP = [0.35, 1.3, 0.9, 1.08, 1];
 const LASTS = { horn: 1.3, curse: 1.7, bang: 1.8 };
 /** At most this many at once */
 const MOST = 4;
-// Seconds between them, while the traffic's only moving, and while it's stuck behind a crash
-const QUIET: [number, number] = [2, 5];
-const STUCK: [number, number] = [0.7, 1.6];
+// Seconds between them: now and then, so each is a surprise, and a flurry just after a crash
+const QUIET: [number, number] = [10, 25];
+const FLURRY: [number, number] = [0.7, 1.6];
+const FLURRY_OF = 4;
 
 const INK = '#14101c';
 const COLOURS: Record<Kind, [burst: string, dots: string, letters: string][]> = {
@@ -173,6 +175,8 @@ export function createShouts(
 	let ready = false;
 	let wait = 3;
 	let crashed = false;
+	// How many more there are in the flurry
+	let flurry = 0;
 	font.load().then(
 		() => {
 			document.fonts.add(font);
@@ -212,12 +216,23 @@ export function createShouts(
 		shouts.splice(shouts.indexOf(one), 1);
 	}
 
+	function clear() {
+		for (const one of [...shouts]) drop(one);
+	}
+
 	return {
+		clear,
 		/** `dt` seconds on, however fast the time of day's going by */
 		update(dt: number) {
 			if (!ready) return;
 			const crash = traffic.crash();
-			if (crash && !crashed) shout('bang', crash.car);
+			if (crash && !crashed) {
+				// On its own
+				clear();
+				shout('bang', crash.car);
+				flurry = FLURRY_OF;
+				wait = between(FLURRY);
+			}
 			crashed = !!crash;
 
 			wait -= dt;
@@ -238,7 +253,8 @@ export function createShouts(
 						Math.random() < (crash ? 0.5 : 0.35) ? 'curse' : 'horn',
 						from[Math.floor(Math.random() * from.length)]!
 					);
-					wait = between(crash ? STUCK : QUIET);
+					flurry = crash ? Math.max(0, flurry - 1) : 0;
+					wait = between(flurry ? FLURRY : QUIET);
 				}
 			}
 
@@ -254,7 +270,7 @@ export function createShouts(
 				}
 				const step = Math.floor(one.since * RATE);
 				const left = Math.floor((LASTS[one.kind] - one.since) * RATE);
-				const big = (POP[step] ?? 1) * (left < 1 ? 0.4 : left < 2 ? 1.15 : 1);
+				const big = ((one.kind === 'bang' ? BANG_POP : POP)[step] ?? 1) * (left < 1 ? 0.6 : 1);
 				const wide = widthOf(one.kind, w);
 				const { sprite } = one;
 				// Over whoever it's from, but inside the edges of the scene, where it fades out
@@ -274,7 +290,7 @@ export function createShouts(
 			}
 		},
 		dispose() {
-			for (const one of [...shouts]) drop(one);
+			clear();
 			for (const texture of textures.values()) texture.dispose();
 			document.fonts.delete(font);
 		}
