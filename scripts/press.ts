@@ -1,5 +1,6 @@
 // The ministry's press releases that add days off school after a calendar is out
 import { parse } from 'node-html-parser';
+import { MONTHS, WEEKDAYS } from './shared.ts';
 
 export const PRESS_URL = 'https://www.moe.gov.my/kenyataan-media';
 
@@ -14,24 +15,6 @@ export function onMinistrySite(address: string, base?: string): string {
 	}
 	return url.href;
 }
-
-const MONTHS = [
-	'januari',
-	'februari',
-	'mac',
-	'april',
-	'mei',
-	'jun',
-	'julai',
-	'ogos',
-	'september',
-	'oktober',
-	'november',
-	'disember'
-];
-
-// Same order as `Date.prototype.getUTCDay`
-const WEEKDAYS = ['ahad', 'isnin', 'selasa', 'rabu', 'khamis', 'jumaat', 'sabtu'];
 
 // The festivals the ministry adds days off around, as its calendar spells them
 const FESTIVALS: [RegExp, string][] = [

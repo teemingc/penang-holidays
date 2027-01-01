@@ -13,16 +13,13 @@ import {
 	PRESS_URL
 } from './press.ts';
 import { joinDays, readCalendar } from './school.ts';
+import { DATA_DIR, USER_AGENT, mergeHolidays, writeJson } from './shared.ts';
 
 const PRESS_FILE = new URL('press-releases.json', import.meta.url);
-const DATA_DIR = new URL('../data/', import.meta.url);
 
 // A release is looked at for two weeks after it's out, so runs that fail don't lose it
 const DAYS = 14;
 const DAY = 24 * 60 * 60 * 1000;
-
-const USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 const [summaryFile] = process.argv.slice(2);
 const since = new Date(Date.now() - DAYS * DAY).toISOString().slice(0, 10);
@@ -92,9 +89,9 @@ async function add(date: string, name: string, announced: string, source: string
 		...year.holidays.filter((h) => h.type === 'school'),
 		{ date, name, type: 'school', tentative: false }
 	]);
-	// by date, a public holiday before a school holiday that starts the same day
-	year.holidays = [...year.holidays.filter((h) => h.type !== 'school'), ...school].sort((a, b) =>
-		a.date.localeCompare(b.date)
+	year.holidays = mergeHolidays(
+		year.holidays.filter((h) => h.type !== 'school'),
+		school
 	);
 	await writeJson(file, year);
 
@@ -128,8 +125,4 @@ async function get(url: string, redirects = 5): Promise<Response> {
 		throw new Error(`${url} responded with HTTP ${response.status}`);
 	}
 	return response;
-}
-
-async function writeJson(file: URL, data: unknown) {
-	await writeFile(file, JSON.stringify(data, null, '\t') + '\n');
 }

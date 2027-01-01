@@ -1,23 +1,6 @@
 import { parse, type HTMLElement } from 'node-html-parser';
 import type { Holiday, HolidayType, YearHolidays } from '../src/lib/holidays.ts';
-
-const MONTHS = [
-	'januari',
-	'februari',
-	'mac',
-	'april',
-	'mei',
-	'jun',
-	'julai',
-	'ogos',
-	'september',
-	'oktober',
-	'november',
-	'disember'
-];
-
-// Same order as `Date.prototype.getUTCDay`
-const WEEKDAYS = ['ahad', 'isnin', 'selasa', 'rabu', 'khamis', 'jumaat', 'sabtu'];
+import { MONTHS, WEEKDAYS } from './shared.ts';
 
 const DATE_PATTERN = new RegExp(
 	`(\\d{1,2})\\s*(${MONTHS.join('|')})\\b\\s*\\(?\\s*(${WEEKDAYS.join('|')})?`,

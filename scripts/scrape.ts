@@ -13,12 +13,7 @@ import {
 	readImage,
 	schoolHolidays
 } from './school.ts';
-
-const DATA_DIR = new URL('../data/', import.meta.url);
-
-// The Penang portal returns HTTP 500 to clients without a browser user agent
-const USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+import { DATA_DIR, USER_AGENT, mergeHolidays, writeJson } from './shared.ts';
 
 const requested = process.argv.slice(2).map(Number);
 
@@ -80,11 +75,10 @@ for (const wantedYear of wanted) {
 		} else console.log(message);
 	}
 
-	// by date, a public holiday before a school holiday that starts the same day
-	year.holidays = [...year.holidays, ...school].sort((a, b) => a.date.localeCompare(b.date));
+	year.holidays = mergeHolidays(year.holidays, school);
 	years.push(year);
 
-	await writeJson(`${year.year}.json`, year);
+	await writeJson(new URL(`${year.year}.json`, DATA_DIR), year);
 	// not while the state hasn't listed any, when it'd be empty
 	const csv = toCsv(year);
 	if (csv) await writeFile(new URL(`${year.year}.csv`, DATA_DIR), csv);
@@ -207,8 +201,4 @@ async function fetchSource(url: string, attempts = 4): Promise<{ type: string; b
 			await new Promise((resolve) => setTimeout(resolve, attempt * 10_000));
 		}
 	}
-}
-
-async function writeJson(file: string, data: unknown) {
-	await writeFile(new URL(file, DATA_DIR), JSON.stringify(data, null, '\t') + '\n');
 }
