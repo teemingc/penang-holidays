@@ -437,13 +437,13 @@
 				lit = now;
 			}
 
-			// With reduced motion the traffic holds still, but the motorcycles never stop
+			// With reduced motion the traffic holds still
 			// Sped up, like a time lapse, while the sun's dragged round the sky: as fast as the
 			// time of day's going by, up to sixteen times, and easing back once it stops
 			const hurry = held && now - sped < 150 ? 1 + Math.min(15, pace / 6) : 1;
 			lapse += (hurry - lapse) * (1 - Math.exp(-dt * 6));
 			if (!reducedMotion) clock += dt * lapse;
-			traffic.update(clock, reducedMotion ? 0 : dt * 9 * lapse);
+			traffic.update(clock);
 			effects.update(dt);
 			vehicles.update(dt, now / 1000);
 			smoke?.settle(dt);

@@ -96,7 +96,12 @@ const HURRY = 40;
  * back of the shortest lane their way, coming in from the near end, as do the ones that were
  * thrown off once they're gone
  */
-export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number>) {
+export function createJam(
+	taken: ReadonlySet<number>,
+	parked: ReadonlySet<number>,
+	/** Stopped where they are, after a crash */
+	stopped: ReadonlySet<number> = new Set()
+) {
 	const drivers = Array.from({ length: CARS }, (_, n) => driver(n));
 	// A little irregularity, so the queue doesn't look drawn with a ruler
 	const jitter = Array.from({ length: CARS }, (_, i) => Math.sin(i * 12.9898) * 1.2);
@@ -189,6 +194,9 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 			const after = other[i];
 			if (before !== undefined && travelled[before]! - travelled[n]! < ahead) continue;
 			if (after !== undefined && travelled[n]! - travelled[after]! < behind) continue;
+			// Well clear of a crash, which is just in front of the car that's stopped
+			if (after !== undefined && stopped.has(after) && travelled[n]! - travelled[after]! < 14)
+				continue;
 			// Across, and everyone behind on both sides takes their new place in the queue
 			lane.splice(q, 1);
 			renumber(lane, q);
@@ -254,10 +262,22 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 				lane[p] = n;
 				renumber(lane, p);
 			}
+			// Behind someone who's stopped, whatever place the jam would have them in
+			let blocked = false;
 			lane.forEach((n, q) => {
+				if (stopped.has(n)) {
+					pace[n] = 0;
+					blocked = true;
+					return;
+				}
 				const driver = drivers[n]!;
 				// Up with the jam, or driving on to catch it up, held back by whoever's ahead
-				const target = placed(n, l, t);
+				let target = placed(n, l, t);
+				if (blocked) {
+					const behind = travelled[lane[q - 1]!]! - driver.standing;
+					if (behind < target) target = Math.max(travelled[n]!, behind);
+					else blocked = false;
+				}
 				const left = target - travelled[n]!;
 				if (left < 0.5) {
 					// Cut in on, it waits for the jam to move on before closing up again
@@ -301,6 +321,8 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 	}
 
 	return {
+		/** The cars in each lane, front to back */
+		queues,
 		/** How far along its way each car has come, how fast, and where it is across the deck */
 		travelled,
 		pace,
@@ -314,3 +336,5 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 		}
 	};
 }
+
+export type Jam = ReturnType<typeof createJam>;

@@ -84,13 +84,14 @@ export function createVehicles({
 	// Its model, its paint and its lights
 	function model(id: number) {
 		const tint = new THREE.Color();
-		const { car, geometry, way } = traffic.look(id, tint);
+		const { car, geometry, length, way } = traffic.look(id, tint);
 		const lamps = palette().lamps;
 		const mesh = new THREE.Mesh(
 			geometry,
 			bridge.lampLit(
 				new THREE.MeshStandardMaterial({
 					color: tint,
+					vertexColors: true,
 					roughness: 0.4,
 					metalness: 0.1,
 					clippingPlanes: waterline
@@ -103,15 +104,18 @@ export function createVehicles({
 			.copy(tint)
 			.lerp(new THREE.Color(0x9aa8c4), 0.55)
 			.multiplyScalar(0.45 * lamps);
-		const length = car ? 2.6 : 1.1;
-		for (const [end, tint, size] of [
-			[length, 0xfff6e0, 6],
-			[-length, 0xff2a1a, 5]
+		const end = length / 2 + 0.1;
+		for (const [at, tint, size] of [
+			[end, 0xfff6e0, 6],
+			[-end, 0xff2a1a, 5]
 		] as const) {
 			const lamp = new THREE.Points(
 				new THREE.BufferGeometry().setAttribute(
 					'position',
-					new THREE.Float32BufferAttribute(car ? [end, 1, -0.75, end, 1, 0.75] : [end, 1.1, 0], 3)
+					new THREE.Float32BufferAttribute(
+						car ? [at, 0.75, -0.65, at, 0.75, 0.65] : [at, 0.9, 0],
+						3
+					)
 				),
 				new THREE.PointsMaterial({
 					color: tint,

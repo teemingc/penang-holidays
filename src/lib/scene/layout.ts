@@ -44,8 +44,9 @@ export const TRAFFIC_EAST = 1500;
 export const SPAN = TRAFFIC_EAST - TRAFFIC_WEST;
 export const PER_LANE = Math.floor(SPAN / CAR_GAP);
 export const CARS = PER_LANE * LANES.length;
-// Motorcycles, as many as there are in Penang
-export const BIKES = 55;
+// Motorcycles: about 20,000 of the 80,000 or so vehicles a day on the real bridge. Fewer than
+// one in four here, as they're through a jam sooner than the cars
+export const BIKES = 400;
 
 /** v brought into [0, span), however far below or above it is */
 export const wrap = (v: number, span: number) => ((v % span) + span) % span;
