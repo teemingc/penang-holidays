@@ -86,6 +86,9 @@ function lurch(t: number) {
 const FLOW = 22;
 const laneSpeed = (l: number) => FLOW * (1.2 - Math.abs(LANES[l]!.z) / 18);
 
+// As fast as anyone goes to catch up with the jam from far behind it
+const HURRY = 40;
+
 /**
  * The jam, car by car. Each lane is a queue, front to back. A car's place in it, its slot, says
  * where the jam would have it; one taken out of the queue leaves a gap, and every car behind
@@ -262,21 +265,22 @@ export function createJam(taken: ReadonlySet<number>, parked: ReadonlySet<number
 					pace[n] = 0;
 					return;
 				}
+				// A long way behind, with the road ahead all but empty, everyone hurries and bunches up,
+				// so an empty bridge is a jam again in about a minute. Closing up a shorter gap, they
+				// drive as they always do
+				const hurry = Math.min(1, Math.max(0, (left - 100) / 150));
+				const top = driver.top + (Math.max(driver.top, HURRY) - driver.top) * hurry;
+				const accel = driver.accel + (20 - driver.accel) * hurry;
+				const headway = driver.headway + (Math.min(driver.headway, 0.06) - driver.headway) * hurry;
 				const leader = lane[q - 1];
 				let room = left;
 				let limit = Infinity;
 				if (leader !== undefined) {
-					const gap =
-						travelled[leader]! - travelled[n]! - driver.standing - driver.headway * pace[n]!;
+					const gap = travelled[leader]! - travelled[n]! - driver.standing - headway * pace[n]!;
 					room = Math.min(room, Math.max(0, gap));
 					limit = Math.sqrt(2 * driver.brake * Math.max(0, gap)) + pace[leader]!;
 				}
-				pace[n] = Math.min(
-					pace[n]! + driver.accel * dt,
-					driver.top,
-					Math.sqrt(2 * driver.brake * left),
-					limit
-				);
+				pace[n] = Math.min(pace[n]! + accel * dt, top, Math.sqrt(2 * driver.brake * left), limit);
 				travelled[n] = Math.min(travelled[n]! + Math.min(pace[n]! * dt, room), target);
 				// Still waiting to come onto the bridge, there's nobody to overtake
 				if (travelled[n]! > 0) moving.push(n);
